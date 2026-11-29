@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Abacus Game</title>
+<meta name="description" content="Practice counting, addition, and subtraction on an interactive Japanese soroban. Choose your difficulty and learn bead moves with step-by-step demos.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Abacus Game">
+<meta property="og:description" content="Learn to use a Japanese soroban with counting, addition, and subtraction challenges and animated bead demos.">
+<style>
+:root {
+  color-scheme: light;
+  --ink:#251747;
+  --purple:#633ed2;
+  --paper:#faf8ff;
+  --line:#e8e1f5;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font:1rem/1.5 system-ui,sans-serif; }
+button { font:inherit; cursor:pointer; }
+button:focus-visible { outline:3px solid #f6a720; outline-offset:3px; }
+header { border-bottom:1px solid var(--line); background:white; }
+.bar,main { max-width:1120px; margin:auto; padding-inline:24px; }
+.bar { min-height:76px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.brand { display:flex; align-items:center; gap:11px; font-size:1.2rem; font-weight:900; letter-spacing:-.03em; }
+.beta { padding:2px 7px; border-radius:8px; background:#eee8fa; color:#4d3477; font-size:.75rem; font-weight:800; letter-spacing:0; }
+.logo { display:grid; grid-template-columns:repeat(2,8px); gap:4px; padding:10px; border-radius:12px; background:#e9dfff; }
+.logo i { width:8px; height:8px; border-radius:50%; background:var(--purple); }
+.logo i:nth-child(2),.logo i:nth-child(3) { background:#a785fa; }
+.stars { padding:7px 13px; border:1px solid #f2dfa3; border-radius:30px; background:#fff6d5; font-weight:800; white-space:nowrap; }
+.star { color:#875b00; }
+.intro { margin:36px 0 22px; }
+h1,h2,p { margin:0; }
+h1 { font-size:clamp(2.3rem,6vw,4rem); line-height:1.04; letter-spacing:-.065em; }
+.intro p { margin-top:10px; color:#584b70; font-size:1.09rem; }
+.toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin-bottom:20px; }
+.selectors { display:flex; flex-wrap:wrap; gap:8px; }
+.level { position:relative; display:inline-flex; }
+.level::after { content:""; position:absolute; right:13px; top:calc(50% - 5px); width:7px; height:7px; border:solid #51416b; border-width:0 2px 2px 0; transform:rotate(45deg); pointer-events:none; }
+.level select { appearance:none; font:inherit; font-weight:750; color:#51416b; background:white; border:1px solid #dcd0f1; border-radius:12px; min-height:44px; padding:6px 29px 6px 9px; cursor:pointer; }
+.level select:focus-visible { outline:3px solid #f6a720; outline-offset:3px; }
+.modes { display:inline-flex; gap:5px; background:#eee8fa; padding:5px; border-radius:14px; }
+.modes button { border:0; color:#51416b; background:transparent; border-radius:10px; padding:8px 15px; font-weight:750; }
+.modes [aria-pressed=true] { background:white; color:#5030b1; box-shadow:0 2px 4px #2e12501a; }
+.game { display:grid; grid-template-columns:minmax(0,2fr) minmax(245px,1fr); gap:18px; padding-bottom:28px; }
+.play,.challenge { border:1px solid var(--line); border-radius:24px; background:white; box-shadow:0 5px 0 #eae3f5; padding:20px; }
+.board { background:#29194a; color:white; border-radius:18px; padding:18px clamp(8px,3vw,25px) 20px; }
+.rods { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.rod { position:relative; height:289px; text-align:center; color:#dfd2fc; font-size:.875rem; font-weight:750; }
+.rod.demo-rod { background:#ffffff15; border-radius:12px; color:#fff; }
+.rod::before { content:""; position:absolute; top:25px; bottom:0; left:calc(50% - 3px); width:6px; border-radius:6px; background:#907bac; }
+.rod::after { content:""; position:absolute; top:100px; left:0; right:0; height:8px; background:#b6a4d1; }
+.bead { position:absolute; left:50%; transform:translateX(-50%); width:min(82%,78px); height:36px; padding:0; border:0; background:none; border-radius:10px; transition:top .2s ease; touch-action:manipulation; }
+.bead::before { content:""; position:absolute; inset:2px 0; background:#79e0c1; clip-path:polygon(0 50%,24% 0,76% 0,100% 50%,76% 100%,24% 100%); box-shadow:inset 0 -5px 0 #0002,inset 0 3px 0 #fff5; }
+.bead.five::before { background:#ffd265; }
+.bead.demo-bead::before { background:#fff; }
+.bead:disabled { cursor:default; }
+.bead:hover::before { filter:brightness(1.12); }
+.bead[aria-pressed=true]::after { content:""; position:absolute; inset:10px 32%; border:2px solid #29194a80; border-radius:7px; }
+.adult .target { font-size:clamp(2rem,5vw,3.6rem); }
+.demo-popup { position:relative; margin-top:10px; padding:12px; border:1px solid #cbb8f3; border-radius:14px; background:#f4edff; box-shadow:0 3px 0 #eae3f5; }
+.demo-popup::before { content:""; position:absolute; top:-7px; left:24px; width:12px; height:12px; transform:rotate(45deg); background:inherit; border:solid #cbb8f3; border-width:1px 0 0 1px; }
+.demo-popup h2 { font-size:1.1rem; }
+.demo-popup p { margin-top:4px; }
+.demo-actions { margin-top:8px; display:flex; justify-content:flex-end; gap:8px; }
+.demo-actions .primary { width:auto; min-width:84px; }
+.readout { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:17px; }
+.total { display:flex; align-items:center; gap:10px; font-weight:750; }
+output { display:grid; place-items:center; min-width:48px; height:48px; padding-inline:4px; border-radius:13px; background:#eae0ff; color:#502cab; font-weight:900; font-size:1.55rem; }
+.secondary,.primary { border-radius:12px; padding:10px 14px; font-weight:800; }
+.secondary { color:#4d3477; background:white; border:1px solid #dcd0f1; }
+.primary { background:var(--purple); color:white; border:0; width:100%; min-height:48px; box-shadow:0 3px 0 #442696; }
+.primary:disabled { opacity:.65; cursor:default; }
+.primary:hover:enabled { background:#5130b8; }
+.challenge { display:flex; flex-direction:column; }
+.challenge h2 { font-size:1.24rem; letter-spacing:-.02em; }
+.target { display:grid; place-items:center; min-height:104px; background:#f0e7ff; color:#512cbc; border-radius:16px; margin:10px 0; font-size:3.6rem; line-height:1; font-weight:950; }
+.feedback { min-height:3.5em; color:#594a6e; margin:6px 0 12px; }
+.controls { margin-top:auto; display:grid; gap:11px; }
+[hidden] { display:none !important; }
+@media (max-width:690px) {
+  .bar,main { padding-inline:14px; }
+  .bar { min-height:58px; }
+  .brand { gap:6px; font-size:1rem; }
+  .intro { margin-top:14px; margin-bottom:10px; }
+  .intro p { margin-top:5px; }
+  .toolbar { margin-bottom:9px; gap:8px; }
+  .modes button { padding-inline:11px; }
+  .level select { font-size:.9375rem; padding-right:26px; }
+  .game { grid-template-columns:1fr; gap:9px; }
+  .play,.challenge { padding:12px; border-radius:18px; }
+  .board { padding-block:10px; }
+  .readout { margin-top:10px; }
+  .target { min-height:52px; font-size:2.7rem; margin:5px 0; }
+  .feedback { min-height:1.5em; margin-bottom:8px; }
+  .controls { grid-template-columns:1fr auto; }
+}
+@media (prefers-reduced-motion:reduce) { .bead { transition:none; } }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Bead Buddies <span class="beta">Beta</span></div>
+  <div class="stars"><span class="star" aria-hidden="true">★</span> <span id="score">0 stars</span></div>
+</div></header>
+<main>
+  <div class="intro">
+    <h1>Abacus Game</h1>
+    <p>Practice counting, addition, and subtraction on a Japanese soroban. Tap beads toward the middle bar to count them.</p>
+  </div>
+  <div class="toolbar">
+    <div class="modes" role="group" aria-label="Game mode">
+      <button id="challenge-mode" type="button" aria-pressed="true">Challenges</button>
+      <button id="free-mode" type="button" aria-pressed="false">Free play</button>
+    </div>
+    <div class="selectors" id="level-control">
+      <div class="level">
+        <select id="age-group" aria-label="Age group">
+          <option value="4-5">Ages 4–5</option>
+          <option value="6-7" selected>Ages 6–7</option>
+          <option value="8-10">Ages 8–10</option>
+          <option value="11-13">Ages 11–13</option>
+          <option value="14-17">Ages 14–17</option>
+          <option value="adult">Adult (18+)</option>
+        </select>
+      </div>
+      <div class="level">
+        <select id="difficulty" aria-label="Challenge difficulty">
+          <option value="easy">Easy</option>
+          <option value="medium">Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+      </div>
+      <div class="level">
+        <select id="level" aria-label="Practice type">
+          <option value="counting">Counting</option>
+          <option value="addition">Addition</option>
+          <option value="subtraction">Subtraction</option>
+        </select>
+      </div>
+    </div>
+    <button id="clear-selection" class="secondary" type="button">Clear selection</button>
+  </div>
+  <div class="game">
+    <section class="play" aria-label="Soroban abacus">
+      <div class="demo-view">
+        <div class="board">
+          <div class="rods">
+            <div class="rod" role="group" aria-label="Hundreds"><span>Hundreds</span></div>
+            <div class="rod" role="group" aria-label="Tens"><span>Tens</span></div>
+            <div class="rod" role="group" aria-label="Ones"><span>Ones</span></div>
+          </div>
+        </div>
+        <section class="demo-popup" id="demo-popup" aria-labelledby="demo-title" hidden>
+          <h2 id="demo-title">Watch the beads</h2>
+          <p id="demo-description" aria-live="polite"></p>
+          <div class="demo-actions">
+            <button id="close-demo" class="secondary" type="button">Close</button>
+            <button id="next-demo" class="primary" type="button">Next</button>
+          </div>
+        </section>
+      </div>
+      <div class="readout">
+        <label class="total" for="total"><output id="total">0</output> <span>Current number</span></label>
+        <button id="clear" class="secondary" type="button">Clear beads</button>
+      </div>
+    </section>
+    <section class="challenge" aria-labelledby="task">
+      <h2 id="task">Make this number</h2>
+      <div class="target" id="target" aria-live="polite">3</div>
+      <p class="feedback" id="feedback" role="status">Move three lower beads on the Ones rod up to the bar.</p>
+      <div class="controls" id="controls">
+        <button id="check" class="primary" type="button">Check answer</button>
+        <button id="show-demo" class="secondary" type="button" aria-controls="demo-popup" aria-expanded="false">Show me</button>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+const total = document.querySelector('#total');
+const score = document.querySelector('#score');
+const target = document.querySelector('#target');
+const feedback = document.querySelector('#feedback');
+const check = document.querySelector('#check');
+const showDemo = document.querySelector('#show-demo');
+const board = document.querySelector('.board');
+const popup = document.querySelector('#demo-popup');
+const demoTitle = document.querySelector('#demo-title');
+const demoDescription = document.querySelector('#demo-description');
+const nextDemo = document.querySelector('#next-demo');
+const closeDemo = document.querySelector('#close-demo');
+const challengeMode = document.querySelector('#challenge-mode');
+const freeMode = document.querySelector('#free-mode');
+const level = document.querySelector('#level');
+const difficulty = document.querySelector('#difficulty');
+const ageGroup = document.querySelector('#age-group');
+const clear = document.querySelector('#clear');
+const clearSelection = document.querySelector('#clear-selection');
+const selectionKey = 'bead-buddies.selection';
+const defaultSelection = { age:'6-7', difficulty:'easy', practice:'counting', free:false };
+const rods = [...document.querySelectorAll('.rod')];
+const positions = rods.map(() => ({ five:false, ones:0 }));
+const placeNames = ['Hundreds', 'Tens', 'Ones'];
+const weights = [100, 10, 1];
+const adultLimits = { easy:[1,99], medium:[100,299], hard:[300,999] };
+const adult = () => ageGroup.value === 'adult';
+const digits = number => weights.map(weight => Math.floor(number / weight) % 10);
+const lessons = {
+  counting: { rounds: [[0,3], [0,5], [0,7], [0,10], [0,12], [0,15], [0,18], [0,20]], sign:'' },
+  addition: { rounds: [[2,1], [3,2], [5,3], [6,4], [8,4], [10,5], [12,6], [13,7]], sign:'+' },
+  subtraction: { rounds: [[3,-1], [5,-2], [7,-3], [10,-4], [12,-4], [15,-5], [18,-9], [20,-10]], sign:'−' }
+};
+const limits = { easy:5, medium:10, hard:20 };
+const startingDifficulty = {
+  '4-5':'easy',
+  '6-7':'easy',
+  '8-10':'medium',
+  '11-13':'medium',
+  '14-17':'hard',
+  adult:'hard'
+};
+const completed = new Map();
+const progressKey = () => [adult(), difficulty.value, level.value].join(':');
+let [starting, change] = lessons.counting.rounds[0];
+let stars = 0;
+let solved = false;
+let free = false;
+let demo = null;
+
+const answer = () => starting + change;
+const randomNumber = max => Math.floor(Math.random() * max) + 1;
+const digit = ({ five, ones }) => (five ? 5 : 0) + ones;
+const count = () => positions.reduce((sum, state, index) => sum + digit(state) * weights[index], 0);
+
+const buttons = rods.map((rod, index) =>
+  Array.from({ length:5 }, (_, bead) => {
+    const upper = bead === 0;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = upper ? 'bead five' : 'bead';
+    button.setAttribute('aria-label', upper ? 'Upper bead, worth five' : 'Lower bead ' + bead + ', worth one');
+    button.addEventListener('click', () => {
+      const state = positions[index];
+      if (upper) state.five = !state.five;
+      else state.ones = bead <= state.ones ? bead - 1 : bead;
+      renderBeads();
+      if (!solved || free) updatePrompt();
+    });
+    rod.append(button);
+    return button;
+  })
+);
+
+function renderBeads() {
+  buttons.forEach((row, index) => {
+    const { five, ones } = positions[index];
+    row[0].style.top = five ? '64px' : '26px';
+    row[0].setAttribute('aria-pressed', String(five));
+    row.slice(1).forEach((button, index) => {
+      const active = index < ones;
+      button.style.top = (active ? 108 + index * 36 : 145 + index * 36) + 'px';
+      button.setAttribute('aria-pressed', String(active));
+    });
+  });
+  total.value = count();
+}
+
+function updatePrompt() {
+  if (free || level.value === 'counting') {
+    feedback.textContent = 'Only beads at the bar count. The top bead is worth five lower beads on its rod.';
+    return;
+  }
+  const operation = change < 0 ? 'Take away ' : 'Add ';
+  feedback.textContent = 'Start at ' + starting + '. ' + operation + Math.abs(change) + ' using the beads.';
+}
+
+function resetBeads() {
+  digits(free ? 0 : starting).forEach((value, index) => {
+    positions[index].five = value >= 5;
+    positions[index].ones = value % 5;
+  });
+  renderBeads();
+}
+
+function setMode(isFree) {
+  free = isFree;
+  challengeMode.setAttribute('aria-pressed', String(!free));
+  freeMode.setAttribute('aria-pressed', String(free));
+  document.querySelector('#level-control').hidden = free;
+  target.hidden = free;
+  document.querySelector('#controls').hidden = free;
+  startRound();
+}
+
+function newProblem() {
+  const mode = level.value;
+  const [min, max] = adult() ? adultLimits[difficulty.value]
+    : [{ easy:1, medium:6, hard:11 }[difficulty.value], limits[difficulty.value]];
+  const size = ([first, delta]) => Math.max(first, first + delta);
+  const rounds = adult() ? [] : lessons[mode].rounds.filter(round => size(round) >= min && size(round) <= max);
+  const preset = rounds[completed.get(progressKey()) ?? 0];
+  if (preset) return preset;
+
+  const largest = min - 1 + randomNumber(max - min + 1);
+  if (mode === 'counting') return [0, largest];
+  if (mode === 'subtraction') return [largest, -randomNumber(largest)];
+  if (largest === 1) return [0, 1];
+  const first = randomNumber(largest - 1);
+  return [first, largest - first];
+}
+
+function startRound() {
+  stopDemo();
+  const mode = level.value;
+  const { sign } = lessons[mode];
+  document.querySelector('.game').classList.toggle('adult', adult());
+  if (!free) [starting, change] = newProblem();
+  document.querySelector('#task').textContent = free ? 'Explore the beads'
+    : sign ? 'Solve with beads' : 'Make this number';
+  target.textContent = sign ? starting + ' ' + sign + ' ' + Math.abs(change) : answer();
+  clear.textContent = !free && sign ? 'Reset beads' : 'Clear beads';
+  solved = false;
+  check.textContent = 'Check answer';
+  showDemo.hidden = false;
+  resetBeads();
+  updatePrompt();
+}
+
+function highlightMove(rod, bead) {
+  board.querySelector('.demo-rod')?.classList.remove('demo-rod');
+  board.querySelector('.demo-bead')?.classList.remove('demo-bead');
+  rods[rod]?.classList.add('demo-rod');
+  buttons[rod]?.[bead]?.classList.add('demo-bead');
+}
+
+function stopDemo() {
+  if (!demo) return;
+  demo.saved.forEach((state, rod) => Object.assign(positions[rod], state));
+  demo = null;
+  highlightMove();
+  popup.hidden = true;
+  showDemo.textContent = 'Show me';
+  showDemo.setAttribute('aria-expanded', 'false');
+  check.disabled = false;
+  buttons.flat().forEach(button => { button.disabled = false; });
+  renderBeads();
+}
+
+function finishDemo() {
+  stopDemo();
+  feedback.textContent = 'Your beads are back. Try it yourself!';
+  showDemo.focus({ preventScroll:true });
+}
+
+function explainNextMove() {
+  if (demo.finished) {
+    finishDemo();
+    return;
+  }
+
+  const desired = digits(answer());
+  const rod = positions.findIndex((state, index) => digit(state) !== desired[index]);
+  if (rod === -1) {
+    highlightMove();
+    demo.finished = true;
+    demoTitle.textContent = 'You found the answer!';
+    demoDescription.textContent = 'The beads show ' + answer() + '. Now try making that number yourself.';
+    nextDemo.textContent = 'Try it myself';
+    return;
+  }
+
+  const position = positions[rod];
+  const value = desired[rod];
+  const five = value >= 5;
+  const ones = value % 5;
+  const upper = position.five !== five;
+  const movingToBar = upper ? five : position.ones < ones;
+  const bead = upper ? 0 : movingToBar ? position.ones + 1 : position.ones;
+  if (upper) position.five = five;
+  else position.ones += movingToBar ? 1 : -1;
+
+  highlightMove(rod, bead);
+  renderBeads();
+  const amount = weights[rod] * (upper ? 5 : 1);
+  demoTitle.textContent = placeNames[rod] + ' rod';
+  demoDescription.textContent = 'Move the ' + (upper ? 'upper' : 'lower') + ' bead ' +
+    (movingToBar ? 'toward' : 'away from') + ' the bar. That ' +
+    (movingToBar ? 'adds ' : 'takes away ') + amount + '. The board now shows ' + count() + '.';
+}
+
+function toggleDemo() {
+  if (demo) {
+    finishDemo();
+    return;
+  }
+  demo = { saved:positions.map(state => ({ ...state })), finished:false };
+  showDemo.textContent = 'Stop demo';
+  showDemo.setAttribute('aria-expanded', 'true');
+  check.disabled = true;
+  buttons.flat().forEach(button => { button.disabled = true; });
+  popup.hidden = false;
+  demoTitle.textContent = 'Watch the beads';
+  demoDescription.textContent = 'The board starts at ' + count() + '. Tap Next to see how the beads move.';
+  nextDemo.textContent = 'Next';
+  nextDemo.focus({ preventScroll:true });
+  popup.parentElement.scrollIntoView({ block:'nearest' });
+}
+
+check.addEventListener('click', () => {
+  if (solved) {
+    startRound();
+    return;
+  }
+  if (count() !== answer()) {
+    feedback.textContent = 'Try again, or tap Show me to watch the beads move.';
+    return;
+  }
+  solved = true;
+  stars++;
+  const key = progressKey();
+  completed.set(key, (completed.get(key) ?? 0) + 1);
+  score.textContent = stars + (stars === 1 ? ' star' : ' stars');
+  feedback.textContent = 'You made ' + answer() + '! You earned a star.';
+  check.textContent = 'Next challenge';
+  showDemo.hidden = true;
+});
+showDemo.addEventListener('click', toggleDemo);
+nextDemo.addEventListener('click', explainNextMove);
+closeDemo.addEventListener('click', finishDemo);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && demo) finishDemo();
+});
+clear.addEventListener('click', () => {
+  stopDemo();
+  resetBeads();
+  if (!solved || free) updatePrompt();
+});
+function loadSelection() {
+  try {
+    return JSON.parse(localStorage.getItem(selectionKey)) ?? defaultSelection;
+  } catch {
+    return defaultSelection;
+  }
+}
+
+function saveSelection() {
+  try {
+    localStorage.setItem(selectionKey, JSON.stringify({
+      age:ageGroup.value, difficulty:difficulty.value, practice:level.value, free
+    }));
+  } catch {
+    // The game remains playable when browser storage is unavailable.
+  }
+}
+
+function applySelection(selection) {
+  for (const [select, key] of [[ageGroup, 'age'], [difficulty, 'difficulty'], [level, 'practice']]) {
+    select.value = [...select.options].some(option => option.value === selection[key])
+      ? selection[key] : defaultSelection[key];
+  }
+  setMode(selection.free === true);
+}
+
+function chooseMode(isFree) {
+  if (free === isFree) return;
+  setMode(isFree);
+  saveSelection();
+}
+
+function changeSelection() {
+  startRound();
+  saveSelection();
+}
+
+challengeMode.addEventListener('click', () => chooseMode(false));
+freeMode.addEventListener('click', () => chooseMode(true));
+level.addEventListener('change', changeSelection);
+difficulty.addEventListener('change', changeSelection);
+ageGroup.addEventListener('change', () => {
+  difficulty.value = startingDifficulty[ageGroup.value];
+  changeSelection();
+});
+clearSelection.addEventListener('click', () => {
+  try {
+    localStorage.removeItem(selectionKey);
+  } catch {
+    // Restoring the defaults on screen does not require browser storage.
+  }
+  applySelection(defaultSelection);
+  feedback.textContent = 'Selection cleared. ' + feedback.textContent;
+});
+applySelection(loadSelection());
+</script>
+</body>
+</html>
