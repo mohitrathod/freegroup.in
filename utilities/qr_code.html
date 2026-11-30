@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Free QR Code Generator | FreeGroup</title>
+  <meta name="description" content="Create a free QR code from short text or a link. Start with a template, then copy the QR image or download it as a PNG.">
+  <link rel="canonical" href="https://freegroup.in/utilities/qr_code.html">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    main { width: min(960px, 100%); margin: auto; padding: 48px clamp(16px, 5vw, 48px); }
+    main, main h1, main h2 { font-family: system-ui, sans-serif; letter-spacing: normal; }
+    main h1 { margin: 14px 0 8px; font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 700; line-height: 1.15; }
+    .intro { margin: 0 0 26px; color: var(--muted); }
+    .qr-workspace { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
+    .qr-panel { padding: clamp(16px, 4vw, 24px); min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: white; }
+    .qr-panel h2 { margin: 0 0 12px; font-size: 1.25rem; }
+    label { display: block; margin-top: 18px; font-weight: 700; }
+    textarea { display: block; margin-top: 6px; width: 100%; min-height: 120px; resize: vertical; padding: 12px; border: 1px solid #939e96; border-radius: 8px; font: inherit; }
+    .qr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .qr-action { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 13px; border: 1px solid #939e96; border-radius: 8px; background: white; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+    .qr-action:hover:not(:disabled) { background: #e8f2ea; }
+    .qr-primary { background: #245941; color: white; border-color: #245941; }
+    .qr-primary:hover:not(:disabled) { background: #1b4431; }
+    .qr-action:disabled { opacity: .48; cursor: default; }
+    :focus-visible { outline: 3px solid #287a56; outline-offset: 3px; }
+    .qr-hint, .qr-status { margin: 8px 0; color: var(--muted); font-size: .875rem; }
+    .qr-status { min-height: 1.4em; margin-bottom: 0; }
+    .qr-preview { display: grid; min-height: 220px; place-items: center; margin-bottom: 12px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; }
+    .qr-preview img { width: min(100%, 248px); height: auto; image-rendering: pixelated; }
+    [hidden] { display: none !important; }
+    @media (max-width: 680px) {
+      main { padding-top: 24px; }
+      .qr-workspace { grid-template-columns: 1fr; }
+    }
+  </style>
+  <script src="qrcodegen.js" defer></script>
+</head>
+<body>
+  <main>
+    <a class="header-link" href="../index.html#utilities">← FreeGroup Utilities</a>
+    <h1>Free QR Code Generator</h1>
+    <p class="intro">Turn short text or a link into a QR code. Your text stays in this browser.</p>
+
+    <div class="qr-workspace">
+      <form class="qr-panel" id="qr-form">
+        <h2>Start with a template</h2>
+        <div class="qr-actions" id="templates">
+          <button class="qr-action" type="button" data-example="Welcome! The event starts at 10 AM.">Short note</button>
+          <button class="qr-action" type="button" data-example="https://freegroup.in/">Website link</button>
+          <button class="qr-action" type="button" data-example="mailto:hello@example.com?subject=Hello">Email</button>
+          <button class="qr-action" type="button" data-example="WIFI:T:WPA;S:GuestNetwork;P:GuestPassword;;">Wi-Fi</button>
+          <a class="qr-action" href="../apps/notepad/">Share text with a link</a>
+        </div>
+        <label for="qr-text">Text to encode</label>
+        <textarea id="qr-text" aria-describedby="qr-hint" placeholder="Type or paste your text or link" required></textarea>
+        <p class="qr-hint" id="qr-hint">Enter up to 250 characters or paste a Shareable Notepad link. In Notepad, choose Share as QR to generate one directly.</p>
+        <button class="qr-action qr-primary" type="submit">Generate QR code</button>
+      </form>
+
+      <section class="qr-panel" aria-labelledby="preview-heading">
+        <h2 id="preview-heading">QR code preview</h2>
+        <div class="qr-preview">
+          <p class="qr-hint" id="qr-placeholder">Your QR code will appear here.</p>
+          <img id="qr-image" alt="Generated QR code" hidden>
+        </div>
+        <div class="qr-actions">
+          <button class="qr-action" id="qr-download" type="button" disabled>Download PNG</button>
+          <button class="qr-action" id="qr-copy" type="button" disabled>Copy image</button>
+        </div>
+        <p class="qr-status" id="qr-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const form = document.querySelector('#qr-form');
+    const input = document.querySelector('#qr-text');
+    const preview = document.querySelector('#qr-image');
+    const placeholder = document.querySelector('#qr-placeholder');
+    const download = document.querySelector('#qr-download');
+    const copy = document.querySelector('#qr-copy');
+    const status = document.querySelector('#qr-status');
+    const canvas = document.createElement('canvas');
+    const notepad = new URL('../apps/notepad/', location.href);
+    let image = '';
+
+    function isNotepadLink(value) {
+      try {
+        const url = new URL(value);
+        return [notepad.origin, 'https://freegroup.in'].includes(url.origin) &&
+          [notepad.pathname, notepad.pathname + 'index.html'].includes(url.pathname) &&
+          /^#(?:z1=[\w-]+|s1\.\d+\.[\w-]+\.[\w-]+\.[\w-]+)$/.test(url.hash);
+      } catch {
+        return false;
+      }
+    }
+
+    function clearPreview() {
+      input.setCustomValidity('');
+      image = '';
+      preview.hidden = true;
+      preview.removeAttribute('src');
+      placeholder.hidden = false;
+      download.disabled = copy.disabled = true;
+      status.textContent = '';
+    }
+
+    input.addEventListener('input', clearPreview);
+    document.querySelector('#templates').addEventListener('click', event => {
+      const template = event.target.closest('[data-example]');
+      if (!template) return;
+      input.value = template.dataset.example;
+      clearPreview();
+      input.focus();
+      input.select();
+    });
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const note = isNotepadLink(input.value.trim());
+      const value = note ? input.value.trim() : input.value;
+      clearPreview();
+      if (!value.trim()) {
+        input.setCustomValidity('Enter some text or choose a template.');
+        input.reportValidity();
+        return;
+      }
+      if (!note && value.length > 250) {
+        input.setCustomValidity('Enter 250 characters or fewer, or paste a Shareable Notepad link.');
+        input.reportValidity();
+        return;
+      }
+      try {
+        const { QrCode, QrSegment } = qrcodegen;
+        const segments = /[^\x00-\x7f]/.test(value)
+          ? [QrSegment.makeEci(26), QrSegment.makeBytes(new TextEncoder().encode(value))]
+          : QrSegment.makeSegments(value);
+        const qr = QrCode.encodeSegments(segments, QrCode.Ecc.MEDIUM);
+        const border = 4;
+        const scale = 12;
+        canvas.width = canvas.height = (qr.size + 2 * border) * scale;
+        const context = canvas.getContext('2d');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = '#000';
+        for (let y = 0; y < qr.size; y++) {
+          for (let x = 0; x < qr.size; x++) {
+            if (qr.getModule(x, y)) context.fillRect((x + border) * scale, (y + border) * scale, scale, scale);
+          }
+        }
+        image = canvas.toDataURL('image/png');
+        preview.src = image;
+        preview.hidden = false;
+        placeholder.hidden = true;
+        download.disabled = copy.disabled = false;
+        status.textContent = note ? 'QR code ready. Scan it to open the shared note.' : 'QR code ready.';
+        if (note && new URL(value).hash.startsWith('#s1.')) status.textContent += ' Share the PIN separately.';
+      } catch {
+        status.textContent = note
+          ? 'This note link is too long for a QR code. In Notepad, use Share to copy the link instead.'
+          : 'Could not generate a QR code. Try again with shorter text.';
+      }
+    });
+
+    download.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.href = image;
+      link.download = 'freegroup-qr-code.png';
+      link.hidden = true;
+      document.body.append(link);
+      link.click();
+      link.remove();
+    });
+
+    copy.addEventListener('click', async () => {
+      const currentImage = image;
+      const unavailable = 'Image copying is unavailable here. Use Download PNG.';
+      if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        status.textContent = unavailable;
+        return;
+      }
+      try {
+        const png = new Promise((resolve, reject) => {
+          canvas.toBlob(blob => {
+            if (blob) resolve(blob);
+            else reject(new Error('PNG export failed'));
+          }, 'image/png');
+        });
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+        if (image === currentImage) status.textContent = 'QR image copied.';
+      } catch {
+        if (image === currentImage) status.textContent = unavailable;
+      }
+    });
+
+    if (location.hash.startsWith('#note=')) {
+      const sharedLink = new URLSearchParams(location.hash.slice(1)).get('note');
+      history.replaceState(null, '', location.pathname + location.search);
+      if (isNotepadLink(sharedLink)) {
+        input.value = sharedLink;
+        window.addEventListener('DOMContentLoaded', () => form.requestSubmit(), { once: true });
+      } else {
+        status.textContent = 'The Notepad share link could not be opened. Try sharing the note again.';
+      }
+    }
+  </script>
+</body>
+</html>

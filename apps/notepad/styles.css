@@ -378,6 +378,9 @@
 
   .notepad-actions {
     margin-left: auto;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
 }

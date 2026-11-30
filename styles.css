@@ -437,6 +437,19 @@ h1 span {
   background: #faf8ef;
 }
 
+.game-art-qr {
+  display: grid;
+  place-items: center;
+  background: #dcefe1;
+}
+
+.game-art-qr img {
+  width: 100px;
+  height: 100px;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+
 .game-art-coin {
   display: grid;
   place-items: center;

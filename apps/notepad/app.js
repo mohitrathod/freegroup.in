@@ -12,6 +12,7 @@
   const historyEmpty = document.getElementById("history-empty");
   const historyList = document.getElementById("history-list");
   const shareButton = document.getElementById("share-button");
+  const qrShareButton = document.getElementById("qr-share-button");
   const shareToast = document.getElementById("share-toast");
   const pinShareToggle = document.getElementById("pin-share-toggle");
   const pinDialog = document.getElementById("pin-dialog");
@@ -320,17 +321,28 @@
     }
   }
 
-  async function copyCurrentShareUrl() {
+  async function shareCurrentNote(asQrCode) {
     let url;
 
+    shareButton.disabled = qrShareButton.disabled = true;
     try {
-      const pin = pinShareToggle.checked ? await promptForPin("create") : null;
-      if (pinShareToggle.checked && pin === null) return;
+      const secure = pinShareToggle.checked;
+      const pin = secure ? await promptForPin("create") : null;
+      if (secure && pin === null) return;
       url = await makeShareUrl(pin);
     } catch (error) {
       showToast(error?.message === "Secure sharing requires HTTPS and Web Crypto"
         ? error.message
         : "Could not prepare this share link");
+      return;
+    } finally {
+      shareButton.disabled = qrShareButton.disabled = false;
+    }
+
+    if (asQrCode) {
+      const target = new URL("../../utilities/qr_code.html", window.location.href);
+      target.hash = "note=" + encodeURIComponent(url);
+      window.location.assign(target);
       return;
     }
 
@@ -396,7 +408,8 @@
     historyButton.setAttribute("aria-expanded", String(opening));
     if (opening) renderHistory();
   });
-  shareButton.addEventListener("click", copyCurrentShareUrl);
+  shareButton.addEventListener("click", () => shareCurrentNote(false));
+  qrShareButton.addEventListener("click", () => shareCurrentNote(true));
   window.addEventListener("pagehide", saveNow);
 
   const sharedNote = readSharedNote();
