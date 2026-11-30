@@ -411,6 +411,16 @@ h1 span {
   background: linear-gradient(#66cef2 0%, #b8f0ff 100%);
 }
 
+.game-art-abacus {
+  display: grid;
+  place-items: center;
+  background: #eee4ff;
+}
+
+.game-art-abacus span {
+  font-size: 4rem;
+}
+
 .game-art-2048 {
   display: grid;
   place-items: center;

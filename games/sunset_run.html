@@ -35,10 +35,12 @@ body{font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none;use
 .hud-left{display:flex;align-items:center;gap:8px;min-width:0}
 .back-link{display:grid;width:26px;height:26px;flex:none;place-items:center;border:1px solid color-mix(in srgb,var(--muted) 45%,transparent);border-radius:8px;color:var(--ink);font-size:14px;text-decoration:none}
 .back-link:hover{background:color-mix(in srgb,var(--ink) 10%,transparent)}
-.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;touch-action:none}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+.stage:has(.over[hidden]){touch-action:none}
 canvas{display:block;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .help{font-size:12px;color:var(--muted);text-align:center;min-height:16px}
 .over{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.over[hidden]{display:none}
 .card{background:color-mix(in srgb,var(--bg) 92%,transparent);border:2px solid var(--accent);border-radius:16px;padding:20px;text-align:center;display:grid;gap:10px;max-width:310px;margin:0 16px}
 .card h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:30px;color:var(--accent);line-height:1.1}
 .card p{margin:0;line-height:1.4} .card .sub{color:var(--muted);font-size:14px}
@@ -72,7 +74,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .kstats{font-size:12px;color:var(--muted)}
 .ghost{background:transparent!important;color:var(--ink)!important;border:1.5px solid var(--accent)!important}
 
-.card{max-height:calc(100% - 16px);overflow:auto}
+.card{box-sizing:border-box;max-height:calc(100% - 16px);overflow-y:auto;overscroll-behavior-y:contain}
 .setl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left;margin-top:2px}
 .seg{display:flex;border:1px solid color-mix(in srgb,var(--muted) 40%,transparent);border-radius:10px;overflow:hidden}
 .seg button{flex:1;height:36px;border:0;border-radius:0;background:transparent;color:var(--ink);font:600 13px system-ui,sans-serif;padding:0 4px;cursor:pointer}
@@ -187,12 +189,13 @@ const Kit = (() => {
   // ---------- play-area fingers ----------
   const fingers = new Map(), H = [];
   const emit = (type, f) => { for (const h of H) h[type] && h[type](f); };
-  const skip = (t) => t.closest && t.closest(".card,button,.kpad,.kstick,.kbtn");
+  const skip = (t) => t.closest && t.closest(".over,button,.kpad,.kstick,.kbtn");
   stage.addEventListener("touchstart", (e) => {
     if (skip(e.target)) return; e.preventDefault(); audioOn();
     for (const t of e.changedTouches) { const p = localPt(t.clientX, t.clientY); const f = { id: "t" + t.identifier, x: p.x, y: p.y, x0: p.x, y0: p.y, dx: 0, dy: 0, t0: now(), owner: null }; fingers.set(f.id, f); emit("start", f); }
   }, { passive: false });
   stage.addEventListener("touchmove", (e) => {
+    if (!Array.from(e.changedTouches).some(t => fingers.has("t" + t.identifier))) return;
     e.preventDefault();
     for (const t of e.changedTouches) { const f = fingers.get("t" + t.identifier); if (!f) continue; const p = localPt(t.clientX, t.clientY); f.dx = p.x - f.x; f.dy = p.y - f.y; f.x = p.x; f.y = p.y; emit("move", f); }
   }, { passive: false });
