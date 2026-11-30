@@ -421,6 +421,16 @@ h1 span {
   font-size: 4rem;
 }
 
+.game-art-bengaluru-drive {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #d5e8d7, #e8f1e9);
+}
+
+.game-art-bengaluru-drive span {
+  font-size: 4rem;
+}
+
 .game-art-2048 {
   display: grid;
   place-items: center;
