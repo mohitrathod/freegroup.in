@@ -351,15 +351,62 @@ function finishDemo() {
   showDemo.focus({ preventScroll:true });
 }
 
+function demoSteps() {
+  if (level.value === 'counting') return [{ target:answer() }];
+
+  let subtotal = starting;
+  return digits(Math.abs(change)).flatMap((amount, rod) => {
+    if (!amount) return [];
+
+    const weight = weights[rod];
+    const before = digits(subtotal)[rod];
+    const adding = change > 0;
+    const after = before + (adding ? amount : -amount);
+    const value = amount * weight;
+    const place = placeNames[rod].toLowerCase();
+    const operation = adding ? 'Add' : 'Subtract';
+    let description = 'Work on the ' + place + ' rod. ' +
+      before + (adding ? ' + ' : ' − ') + amount + ' = ' + after + '.';
+    if (after >= 10) {
+      description += ' Carry 1 to the rod on the left and leave ' + (after - 10) + ' on the ' + place + ' rod.';
+    } else if (after < 0) {
+      description = 'The ' + place + ' rod has ' + before + '. Borrow 1 from the left, worth 10 on this rod. ' +
+        (before + 10) + ' − ' + amount + ' = ' + (after + 10) + '.';
+    } else if (before < 5 && after >= 5) {
+      description += ' Use the upper bead for 5' +
+        (after === 5 ? ' on its own.' : ' and ' + (after - 5) + ' lower beads for the rest.');
+    } else if (before >= 5 && after < 5) {
+      description += ' Move the upper bead away and show ' + after + ' with lower beads.';
+    }
+    subtotal += adding ? value : -value;
+    return [{ title:operation + ' ' + value, value, description, target:subtotal, rod }];
+  });
+}
+
 function explainNextMove() {
   if (demo.finished) {
     finishDemo();
     return;
   }
 
-  const desired = digits(answer());
+  const step = demo.steps[demo.index];
+  if (step.title && !demo.announced) {
+    highlightMove(step.rod);
+    demo.announced = true;
+    demoTitle.textContent = step.title;
+    demoDescription.textContent = step.description;
+    return;
+  }
+
+  const desired = digits(step.target);
   const rod = positions.findIndex((state, index) => digit(state) !== desired[index]);
   if (rod === -1) {
+    if (demo.index + 1 < demo.steps.length) {
+      demo.index++;
+      demo.announced = false;
+      explainNextMove();
+      return;
+    }
     highlightMove();
     demo.finished = true;
     demoTitle.textContent = 'You found the answer!';
@@ -392,7 +439,11 @@ function toggleDemo() {
     finishDemo();
     return;
   }
-  demo = { saved:positions.map(state => ({ ...state })), finished:false };
+  demo = {
+    saved:positions.map(state => ({ ...state })),
+    steps:demoSteps(), index:0, announced:false, finished:false
+  };
+  resetBeads();
   showDemo.textContent = 'Stop demo';
   showDemo.setAttribute('aria-expanded', 'true');
   check.disabled = true;
@@ -400,6 +451,11 @@ function toggleDemo() {
   popup.hidden = false;
   demoTitle.textContent = 'Watch the beads';
   demoDescription.textContent = 'The board starts at ' + count() + '. Tap Next to see how the beads move.';
+  if (level.value !== 'counting') {
+    const parts = demo.steps.map(step => step.value);
+    demoDescription.textContent = 'Start at ' + starting + '. ' +
+      (change > 0 ? 'Add ' : 'Subtract ') + parts.join(', then ') + ' one place at a time. Tap Next to begin.';
+  }
   nextDemo.textContent = 'Next';
   nextDemo.focus({ preventScroll:true });
   popup.parentElement.scrollIntoView({ block:'nearest' });
