@@ -21,12 +21,14 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
+<link rel="stylesheet" href="../assets/fullscreen.css">
+<script src="../assets/fullscreen.js" defer></script>
 </head>
 <body>
   <main class="page">
-  <header class="topbar"><a class="home" href="../../">← FreeGroup</a><div class="top-actions"><span class="kicker">City drive · Bengaluru</span><button class="sound-toggle" id="map-toggle" type="button" aria-pressed="false">Live 3D map</button><button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true">Sound: on</button></div></header>
+  <header class="topbar"><a data-hide-in-game-view class="home" href="../../">← FreeGroup</a><button class="game-fullscreen-toggle" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button><div class="top-actions"><span class="kicker" data-hide-in-game-view>City drive · Bengaluru</span><button class="sound-toggle" id="map-toggle" type="button" aria-pressed="false">Live 3D map</button><button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true">Sound: on</button></div></header>
     <h1>Bengaluru Drive</h1>
-    <p class="sub">Take your automatic Brezza across town. Safe driving gets you there.</p>
+    <p class="sub" data-hide-in-game-view>Take your automatic Brezza across town. Safe driving gets you there.</p>
     <section class="hud" aria-label="Drive status">
       <div class="stat"><span class="stat-label">Points</span><strong id="score">0</strong></div>
       <div class="stat"><span class="stat-label">Speed</span><strong><span id="speed">0</span> <small>km/h</small></strong></div>

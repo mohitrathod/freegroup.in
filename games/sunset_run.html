@@ -17,7 +17,7 @@
 <link rel="icon" href="../favicon-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="../favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://www.googletagmanager.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://www.google-analytics.com; media-src data: blob:; connect-src https://www.google-analytics.com https://www.googletagmanager.com https://region1.google-analytics.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://www.google-analytics.com; media-src data: blob:; connect-src https://www.google-analytics.com https://www.googletagmanager.com https://region1.google-analytics.com; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap">
@@ -86,8 +86,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .chal{text-align:left;font-size:13px;color:var(--muted)}.chal summary{cursor:pointer;font-weight:700;color:var(--ink)}.chal div{padding:2px 0}.chal .ok{color:var(--accent)}
 .toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:color-mix(in srgb,var(--bg) 90%,transparent);border:1px solid var(--accent);color:var(--ink);padding:6px 12px;border-radius:999px;font:600 13px system-ui,sans-serif;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap;z-index:5;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 </style>
+<link rel="stylesheet" href="assets/fullscreen.css">
+<script src="assets/fullscreen.js" defer></script>
 <div class="app">
-  <div class="hud"><div class="hud-left"><a class="back-link" href="../index.html" aria-label="Back to FreeGroup">←</a><div class="title">Sunset Run</div></div><div class="stats" id="stats"></div></div>
+  <div class="hud"><div class="hud-left"><a data-hide-in-game-view class="back-link" href="../index.html" aria-label="Back to FreeGroup">←</a><button class="game-fullscreen-toggle" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button><div class="title">Sunset Run</div></div><div class="stats" id="stats"></div></div>
   <div class="stage" id="stage"><canvas id="cv"></canvas><div class="over" id="over" hidden><div class="card" id="card"></div></div></div>
   <div class="help">Drag anywhere on the road to steer · hold BRAKE to slow down</div><div class="ctl" id="ctl" hidden></div>
 </div>

@@ -246,15 +246,18 @@
         }
       }
     </style>
-  </head>
+    <link rel="stylesheet" href="assets/fullscreen.css">
+    <script src="assets/fullscreen.js" defer></script>
+</head>
   <body>
     <main>
       <div class="topbar">
-        <a class="home-link" href="../index.html">← FreeGroup</a>
-        <span>PUZZLE</span>
+        <a data-hide-in-game-view class="home-link" href="../index.html">← FreeGroup</a>
+        <button class="game-fullscreen-toggle" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
+        <span data-hide-in-game-view>PUZZLE</span>
       </div>
       <h1>2048</h1>
-      <p class="tagline">Join the tiles. Can you reach 2048?</p>
+      <p class="tagline" data-hide-in-game-view>Join the tiles. Can you reach 2048?</p>
 
       <div class="score-row">
         <div class="scores" aria-label="Scores">

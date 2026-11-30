@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Abacus Game</title>
-<meta name="description" content="Practice counting, addition, and subtraction on an interactive Japanese soroban. Choose your difficulty and learn bead moves with step-by-step demos.">
+<meta name="description" content="Learn the abacus for free with fun, beginner-friendly challenges. Practice counting, addition, and subtraction on a Japanese soroban with step-by-step demos.">
 <link rel="canonical" href="https://freegroup.in/games/abacus_trainer.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="FreeGroup">
 <meta property="og:url" content="https://freegroup.in/games/abacus_trainer.html">
 <meta property="og:title" content="Abacus Game">
-<meta property="og:description" content="Learn to use a Japanese soroban with counting, addition, and subtraction challenges and animated bead demos.">
+<meta property="og:description" content="Learn the abacus for free with fun, beginner-friendly challenges and step-by-step demos.">
 <style>
 :root {
   color-scheme: light;
@@ -66,6 +66,8 @@ h1 { font-size:clamp(2.3rem,6vw,4rem); line-height:1.04; letter-spacing:-.065em;
 .demo-actions .primary { width:auto; min-width:84px; }
 .readout { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:17px; }
 .keyboard-hint { margin-top:8px; color:#594a6e; font-size:.875rem; }
+.development-note { margin-bottom:28px; color:#594a6e; font-size:.9375rem; }
+.development-note a { color:#5030b1; font-weight:750; }
 .total { display:flex; align-items:center; gap:10px; font-weight:750; }
 output { display:grid; place-items:center; min-width:48px; height:48px; padding-inline:4px; border-radius:13px; background:#eae0ff; color:#502cab; font-weight:900; font-size:1.55rem; }
 .secondary,.primary { border-radius:12px; padding:10px 14px; font-weight:800; }
@@ -100,16 +102,19 @@ output { display:grid; place-items:center; min-width:48px; height:48px; padding-
 }
 @media (prefers-reduced-motion:reduce) { .bead { transition:none; } }
 </style>
+<link rel="stylesheet" href="assets/fullscreen.css">
+<script src="assets/fullscreen.js" defer></script>
 </head>
 <body>
 <header><div class="bar">
-  <a class="home-link" href="../index.html" aria-label="Back to FreeGroup">← FreeGroup</a>
+  <a data-hide-in-game-view class="home-link" href="../index.html" aria-label="Back to FreeGroup">← FreeGroup</a>
+  <button class="game-fullscreen-toggle" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
   <div class="score">Score <span id="score">0</span></div>
 </div></header>
 <main>
-  <div class="intro">
+  <div class="intro" data-hide-in-game-view>
     <h1>Abacus Game</h1>
-    <p>Practice counting, addition, and subtraction on a Japanese soroban. Tap beads toward the middle bar to count them.</p>
+    <p>Learn the abacus for free with fun, beginner-friendly challenges. Practice counting, addition, and subtraction by moving beads on a Japanese soroban.</p>
   </div>
   <div class="toolbar">
     <div class="modes" role="group" aria-label="Game mode">
@@ -167,7 +172,7 @@ output { display:grid; place-items:center; min-width:48px; height:48px; padding-
         <label class="total" for="total"><output id="total">0</output> <span>Current number</span></label>
         <button id="clear" class="secondary" type="button">Clear beads</button>
       </div>
-      <p class="keyboard-hint">Keyboard: Tab to a bead, use arrows to move, then press Enter or Space to toggle it.</p>
+      <p class="keyboard-hint" data-hide-in-game-view>Keyboard: Tab to a bead, use arrows to move, then press Enter or Space to toggle it.</p>
     </section>
     <section class="challenge" aria-labelledby="task">
       <div class="challenge-prompt">
@@ -181,6 +186,9 @@ output { display:grid; place-items:center; min-width:48px; height:48px; padding-
       </div>
     </section>
   </div>
+  <footer class="development-note" data-hide-in-game-view>
+    <p>The Abacus Game is under development. Want to suggest an improvement or contribute to the game? <a href="https://docs.google.com/forms/d/e/1FAIpQLSdzyOM05glUrAKBQMwEJv2rJWa99mONm3qqCjolEpdayh8t-g/viewform?usp=preview" target="_blank" rel="noopener noreferrer">Contact us</a>.</p>
+  </footer>
 </main>
 <script>
 const total = document.querySelector('#total');

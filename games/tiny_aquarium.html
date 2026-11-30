@@ -184,7 +184,9 @@
         }
       }
     </style>
-  </head>
+    <link rel="stylesheet" href="assets/fullscreen.css">
+    <script src="assets/fullscreen.js" defer></script>
+</head>
   <body>
     <main class="tank" id="tank" tabindex="0" aria-label="Aquarium. Tap anywhere in the water to add a fish.">
       <div class="sunlight" aria-hidden="true"></div>
@@ -195,7 +197,8 @@
         <span class="bubble" style="--left: 66%; --size: 12px; --duration: 10s; --delay: -5s"></span>
         <span class="bubble" style="--left: 85%; --size: 18px; --duration: 7s; --delay: -1s"></span>
       </div>
-      <a class="home-link" href="../index.html">← FreeGroup</a>
+      <a data-hide-in-game-view class="home-link" href="../index.html">← FreeGroup</a>
+      <button class="game-fullscreen-toggle corner" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
       <h1 class="hint" id="hint">Tiny Aquarium · Tap the water to add a fish!</h1>
     </main>
 
@@ -252,7 +255,7 @@
       }
 
       tank.addEventListener("pointerdown", (event) => {
-        if (event.target.closest("a")) return;
+        if (event.target.closest("a, button")) return;
         playTapSound();
         const bounds = tank.getBoundingClientRect();
         addFish(event.clientX - bounds.left, event.clientY - bounds.top);
