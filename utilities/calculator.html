@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f4ef">
+    <title>Free Online Calculator | FreeGroup</title>
+    <meta name="description" content="Add, subtract, multiply, and divide with a free calculator for phones and desktops.">
+    <link rel="canonical" href="https://freegroup.in/utilities/calculator.html">
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+    <style>
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        padding: clamp(12px, 4vw, 28px);
+        background: #f5f4ef;
+        color: #1d2722;
+        font-family: system-ui, sans-serif;
+      }
+
+      main {
+        width: min(100%, 420px);
+        margin: 0 auto;
+      }
+
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: #2b664c;
+        font-weight: 700;
+      }
+
+      h1 {
+        margin: 6px 0 16px;
+        font-size: clamp(30px, 8vw, 44px);
+        letter-spacing: -.04em;
+      }
+
+      .calculator {
+        padding: clamp(10px, 3vw, 18px);
+        border: 1px solid #d6ddd5;
+        border-radius: 20px;
+        background: #fff;
+      }
+
+      .display {
+        margin-bottom: 12px;
+        padding: 12px;
+        border-radius: 12px;
+        background: #edf2ec;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+
+      .operation {
+        min-height: 1.5em;
+        color: #4e6256;
+      }
+
+      output {
+        display: block;
+        font-size: clamp(24px, 8vw, 40px);
+        font-weight: 700;
+      }
+
+      .keypad {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+      }
+
+      button {
+        min-height: clamp(48px, 13vw, 64px);
+        padding: 4px;
+        border: 1px solid #d6ddd5;
+        border-radius: 10px;
+        background: #f5f4ef;
+        color: inherit;
+        font: 700 1.25rem system-ui, sans-serif;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      button:active { background: #d8e5db; }
+
+      :focus-visible {
+        outline: 3px solid #2b664c;
+        outline-offset: 2px;
+      }
+
+      .operator { background: #edf2ec; }
+
+      .equals {
+        border-color: #2b664c;
+        background: #2b664c;
+        color: #fff;
+      }
+
+      .equals:active { background: #204e3a; }
+
+      .wide { grid-column: span 2; }
+    </style>
+    <script src="calculator.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <a href="../index.html#utilities">← Back to Utilities</a>
+      <h1>Calculator</h1>
+      <div class="calculator">
+        <div class="display">
+          <div id="operation" class="operation"></div>
+          <output id="value" aria-label="Calculator display">0</output>
+        </div>
+        <div class="keypad" aria-label="Calculator keypad" role="group">
+          <button type="button" class="wide" data-key="Escape" aria-label="Clear">AC</button>
+          <button type="button" data-key="Backspace" aria-label="Delete last digit">⌫</button>
+          <button type="button" class="operator" data-key="/" aria-label="Divide">÷</button>
+          <button type="button" data-key="7">7</button>
+          <button type="button" data-key="8">8</button>
+          <button type="button" data-key="9">9</button>
+          <button type="button" class="operator" data-key="*" aria-label="Multiply">×</button>
+          <button type="button" data-key="4">4</button>
+          <button type="button" data-key="5">5</button>
+          <button type="button" data-key="6">6</button>
+          <button type="button" class="operator" data-key="-" aria-label="Subtract">−</button>
+          <button type="button" data-key="1">1</button>
+          <button type="button" data-key="2">2</button>
+          <button type="button" data-key="3">3</button>
+          <button type="button" class="operator" data-key="+" aria-label="Add">+</button>
+          <button type="button" class="wide" data-key="0">0</button>
+          <button type="button" data-key="." aria-label="Decimal point">.</button>
+          <button type="button" class="equals" data-key="=" aria-label="Equals">=</button>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>
