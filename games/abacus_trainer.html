@@ -26,13 +26,9 @@ button:focus-visible { outline:3px solid #f6a720; outline-offset:3px; }
 header { border-bottom:1px solid var(--line); background:white; }
 .bar,main { max-width:1120px; margin:auto; padding-inline:24px; }
 .bar { min-height:76px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
-.brand { display:flex; align-items:center; gap:11px; font-size:1.2rem; font-weight:900; letter-spacing:-.03em; }
-.beta { padding:2px 7px; border-radius:8px; background:#eee8fa; color:#4d3477; font-size:.75rem; font-weight:800; letter-spacing:0; }
-.logo { display:grid; grid-template-columns:repeat(2,8px); gap:4px; padding:10px; border-radius:12px; background:#e9dfff; }
-.logo i { width:8px; height:8px; border-radius:50%; background:var(--purple); }
-.logo i:nth-child(2),.logo i:nth-child(3) { background:#a785fa; }
-.stars { padding:7px 13px; border:1px solid #f2dfa3; border-radius:30px; background:#fff6d5; font-weight:800; white-space:nowrap; }
-.star { color:#875b00; }
+.home-link { padding:7px 13px; border:1px solid var(--line); border-radius:30px; color:var(--ink); font-weight:800; text-decoration:none; }
+.home-link:hover { background:#f0e7ff; }
+.score { padding:7px 13px; border:1px solid #f2dfa3; border-radius:30px; background:#fff6d5; font-weight:800; white-space:nowrap; }
 .intro { margin:36px 0 22px; }
 h1,h2,p { margin:0; }
 h1 { font-size:clamp(2.3rem,6vw,4rem); line-height:1.04; letter-spacing:-.065em; }
@@ -85,7 +81,6 @@ output { display:grid; place-items:center; min-width:48px; height:48px; padding-
 @media (max-width:690px) {
   .bar,main { padding-inline:14px; }
   .bar { min-height:58px; }
-  .brand { gap:6px; font-size:1rem; }
   .intro { margin-top:14px; margin-bottom:10px; }
   .intro p { margin-top:5px; }
   .toolbar { margin-bottom:9px; gap:8px; }
@@ -104,8 +99,8 @@ output { display:grid; place-items:center; min-width:48px; height:48px; padding-
 </head>
 <body>
 <header><div class="bar">
-  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Bead Buddies <span class="beta">Beta</span></div>
-  <div class="stars"><span class="star" aria-hidden="true">★</span> <span id="score">0 stars</span></div>
+  <a class="home-link" href="../index.html" aria-label="Back to FreeGroup">← FreeGroup</a>
+  <div class="score">Score <span id="score">0</span></div>
 </div></header>
 <main>
   <div class="intro">
@@ -226,7 +221,7 @@ const startingDifficulty = {
 const completed = new Map();
 const progressKey = () => [adult(), difficulty.value, level.value].join(':');
 let [starting, change] = lessons.counting.rounds[0];
-let stars = 0;
+let points = 0;
 let solved = false;
 let free = false;
 let demo = null;
@@ -420,11 +415,11 @@ check.addEventListener('click', () => {
     return;
   }
   solved = true;
-  stars++;
+  points++;
   const key = progressKey();
   completed.set(key, (completed.get(key) ?? 0) + 1);
-  score.textContent = stars + (stars === 1 ? ' star' : ' stars');
-  feedback.textContent = 'You made ' + answer() + '! You earned a star.';
+  score.textContent = points;
+  feedback.textContent = 'You made ' + answer() + '! You earned a point.';
   check.textContent = 'Next challenge';
   showDemo.hidden = true;
 });
