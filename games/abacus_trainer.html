@@ -65,6 +65,7 @@ h1 { font-size:clamp(2.3rem,6vw,4rem); line-height:1.04; letter-spacing:-.065em;
 .demo-actions { margin-top:8px; display:flex; justify-content:flex-end; gap:8px; }
 .demo-actions .primary { width:auto; min-width:84px; }
 .readout { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:17px; }
+.keyboard-hint { margin-top:8px; color:#594a6e; font-size:.875rem; }
 .total { display:flex; align-items:center; gap:10px; font-weight:750; }
 output { display:grid; place-items:center; min-width:48px; height:48px; padding-inline:4px; border-radius:13px; background:#eae0ff; color:#502cab; font-weight:900; font-size:1.55rem; }
 .secondary,.primary { border-radius:12px; padding:10px 14px; font-weight:800; }
@@ -76,6 +77,7 @@ output { display:grid; place-items:center; min-width:48px; height:48px; padding-
 .challenge h2 { font-size:1.24rem; letter-spacing:-.02em; }
 .target { display:grid; place-items:center; min-height:104px; background:#f0e7ff; color:#512cbc; border-radius:16px; margin:10px 0; font-size:3.6rem; line-height:1; font-weight:950; }
 .feedback { min-height:3.5em; color:#594a6e; margin:6px 0 12px; }
+.feedback.success { color:#20703b; font-weight:800; }
 .controls { margin-top:auto; display:grid; gap:11px; }
 [hidden] { display:none !important; }
 @media (max-width:690px) {
@@ -88,6 +90,8 @@ output { display:grid; place-items:center; min-width:48px; height:48px; padding-
   .level select { font-size:.9375rem; padding-right:26px; }
   .game { grid-template-columns:1fr; gap:9px; }
   .play,.challenge { padding:12px; border-radius:18px; }
+  .play .challenge-prompt { margin-bottom:12px; }
+  .play .challenge-prompt h2 { font-size:1.24rem; letter-spacing:-.02em; }
   .board { padding-block:10px; }
   .readout { margin-top:10px; }
   .target { min-height:52px; font-size:2.7rem; margin:5px 0; }
@@ -163,10 +167,13 @@ output { display:grid; place-items:center; min-width:48px; height:48px; padding-
         <label class="total" for="total"><output id="total">0</output> <span>Current number</span></label>
         <button id="clear" class="secondary" type="button">Clear beads</button>
       </div>
+      <p class="keyboard-hint">Keyboard: Tab to a bead, use arrows to move, then press Enter or Space to toggle it.</p>
     </section>
     <section class="challenge" aria-labelledby="task">
-      <h2 id="task">Make this number</h2>
-      <div class="target" id="target" aria-live="polite">3</div>
+      <div class="challenge-prompt">
+        <h2 id="task">Make this number</h2>
+        <div class="target" id="target" aria-live="polite">3</div>
+      </div>
       <p class="feedback" id="feedback" role="status">Move three lower beads on the Ones rod up to the bar.</p>
       <div class="controls" id="controls">
         <button id="check" class="primary" type="button">Check answer</button>
@@ -245,6 +252,16 @@ const buttons = rods.map((rod, index) =>
       renderBeads();
       if (!solved || free) updatePrompt();
     });
+    button.addEventListener('keydown', event => {
+      const direction = {
+        ArrowLeft:[0, -1], ArrowRight:[0, 1],
+        ArrowUp:[-1, 0], ArrowDown:[1, 0]
+      }[event.key];
+      if (!Array.isArray(direction) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      const [beadOffset, rodOffset] = direction;
+      buttons[index + rodOffset]?.[bead + beadOffset]?.focus();
+    });
     rod.append(button);
     return button;
   })
@@ -319,6 +336,7 @@ function startRound() {
   target.textContent = sign ? starting + ' ' + sign + ' ' + Math.abs(change) : answer();
   clear.textContent = !free && sign ? 'Reset beads' : 'Clear beads';
   solved = false;
+  feedback.classList.remove('success');
   check.textContent = 'Check answer';
   showDemo.hidden = false;
   resetBeads();
@@ -475,7 +493,8 @@ check.addEventListener('click', () => {
   const key = progressKey();
   completed.set(key, (completed.get(key) ?? 0) + 1);
   score.textContent = points;
-  feedback.textContent = 'You made ' + answer() + '! You earned a point.';
+  feedback.classList.add('success');
+  feedback.textContent = 'Correct! You made ' + answer() + ' and earned a point.';
   check.textContent = 'Next challenge';
   showDemo.hidden = true;
 });
@@ -544,6 +563,16 @@ clearSelection.addEventListener('click', () => {
   applySelection(defaultSelection);
   feedback.textContent = 'Selection cleared. ' + feedback.textContent;
 });
+const mobileLayout = window.matchMedia('(max-width:690px)');
+const challengePrompt = document.querySelector('.challenge-prompt');
+const playPanel = document.querySelector('.play');
+const challengePanel = document.querySelector('.challenge');
+function placeChallengePrompt() {
+  const panel = mobileLayout.matches ? playPanel : challengePanel;
+  panel.prepend(challengePrompt);
+}
+mobileLayout.addEventListener('change', placeChallengePrompt);
+placeChallengePrompt();
 applySelection(loadSelection());
 </script>
 </body>
