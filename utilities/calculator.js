@@ -67,6 +67,22 @@ keypad.addEventListener('click', (event) => {
   if (button) press(button.dataset.key);
 });
 
+keypad.addEventListener('pointerdown', (event) => {
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+
+  const button = event.target.closest('button');
+  if (button) button.classList.add('is-pressed');
+});
+
+function releaseKey(event) {
+  if (event.pointerType === 'touch' && event.isPrimary) {
+    event.target.closest('button')?.classList.remove('is-pressed');
+  }
+}
+
+keypad.addEventListener('pointerup', releaseKey);
+keypad.addEventListener('pointercancel', releaseKey);
+
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
 

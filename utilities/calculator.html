@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#f5f4ef">
     <title>Free Online Calculator | FreeGroup</title>
     <meta name="description" content="Add, subtract, multiply, and divide with a free calculator for phones and desktops.">
@@ -34,7 +34,7 @@
       }
 
       h1 {
-        margin: 6px 0 16px;
+        margin: 0 0 8px;
         font-size: clamp(30px, 8vw, 44px);
         letter-spacing: -.04em;
       }
@@ -71,6 +71,9 @@
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 8px;
+        touch-action: manipulation;
+        -webkit-user-select: none;
+        user-select: none;
       }
 
       button {
@@ -85,7 +88,12 @@
         touch-action: manipulation;
       }
 
-      button:active { background: #d8e5db; }
+      button:active,
+      button.is-pressed {
+        border-color: #648571;
+        background: #c6dacb;
+        box-shadow: inset 0 2px 3px #1d272233;
+      }
 
       :focus-visible {
         outline: 3px solid #2b664c;
@@ -100,9 +108,94 @@
         color: #fff;
       }
 
-      .equals:active { background: #204e3a; }
+      .equals:active,
+      .equals.is-pressed { background: #204e3a; }
 
       .wide { grid-column: span 2; }
+
+      @media (min-width: 601px) {
+        body {
+          display: grid;
+          min-height: 100vh;
+          min-height: 100dvh;
+          align-items: center;
+        }
+
+        main {
+          width: min(100%, clamp(440px, 38vw, 680px));
+        }
+
+        output {
+          font-size: clamp(36px, 4vw, 60px);
+        }
+
+        button {
+          min-height: clamp(48px, 8.5vh, 104px);
+          font-size: clamp(1.25rem, 2.25vw, 2rem);
+        }
+      }
+
+      @media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+        body {
+          display: block;
+          padding: max(4px, env(safe-area-inset-top))
+            max(8px, env(safe-area-inset-right))
+            max(8px, env(safe-area-inset-bottom))
+            max(8px, env(safe-area-inset-left));
+        }
+
+        main {
+          display: flex;
+          flex-direction: column;
+          width: 100%;
+          min-height: calc(100vh - max(4px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+          min-height: calc(100dvh - max(4px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom)));
+        }
+
+        a { align-self: flex-start; }
+
+        h1 { font-size: clamp(24px, 7vw, 32px); }
+
+        .calculator {
+          display: flex;
+          flex: 1;
+          flex-direction: column;
+          padding: 0;
+          border: 0;
+          background: transparent;
+        }
+
+        .display {
+          margin-bottom: 6px;
+          padding: 6px 12px;
+        }
+
+        .keypad {
+          flex: 1;
+          grid-template-rows: repeat(5, minmax(48px, 1fr));
+          gap: 4px;
+        }
+
+        button {
+          min-height: 48px;
+          font-size: clamp(1.4rem, 6vw, 2rem);
+        }
+      }
+
+      @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+        .calculator {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+          align-items: stretch;
+          gap: 8px;
+        }
+
+        .display {
+          align-content: center;
+          margin-bottom: 0;
+        }
+      }
+
     </style>
     <script src="calculator.js" defer></script>
   </head>
