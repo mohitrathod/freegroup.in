@@ -465,7 +465,7 @@
               </div>
               <button class="phone-logo" id="mode-button" type="button" aria-label="Change button mode">MODE</button>
               <div class="nokia-actions" aria-label="Phone action buttons">
-                <button class="nokia-action call" id="call-button" type="button" aria-label="Call and repeat the last song">☎</button>
+                <button class="nokia-action call" id="call-button" type="button" aria-label="Call and repeat the last sound">☎</button>
                 <button class="nokia-action end" id="end-button" type="button" aria-label="End call and stop sound">✕</button>
               </div>
               <span class="phone-speaker" aria-hidden="true"><i></i><i></i><i></i></span>
@@ -665,7 +665,7 @@
           }))
         },
         {
-          title: "PLAY MODES",
+          title: "FUN SOUNDS",
           keys: playModeKeys.map(([mode, label]) => ({
             label,
             ariaLabel: `${label} mode`,
@@ -675,7 +675,7 @@
         }
       ];
       let activePhoneMode = 0;
-      let lastPhoneKey = null;
+      let lastResponse = null;
       let audioContext;
       let masterGain;
       const activeVoices = new Set();
@@ -698,9 +698,16 @@
 
       function playTune(name, rate = 1) {
         stopTune();
-        activeTune = new Audio(`assets/rhymes/${name}.wav`);
-        activeTune.playbackRate = rate;
-        activeTune.play().catch(() => {});
+        const tune = new Audio(`assets/rhymes/${name}.wav`);
+        activeTune = tune;
+        tune.playbackRate = rate;
+        const showPlaybackError = () => {
+          if (activeTune !== tune) return;
+          activeTune = null;
+          message.textContent = "Couldn't play this song. Tap Call to try again.";
+        };
+        tune.addEventListener("error", showPlaybackError, { once: true });
+        tune.play().catch(showPlaybackError);
       }
 
       function stopSounds() {
@@ -878,7 +885,11 @@
       }
 
       function playResponse(response) {
+        lastResponse = response;
         stopSounds();
+        modeFunctions.hidden = true;
+        avatar.hidden = false;
+        message.hidden = false;
         avatar.textContent = response.face;
         message.textContent = response.text;
         avatar.classList.remove("bounce");
@@ -937,26 +948,19 @@
       }
 
       function playPhoneKey(button) {
-        lastPhoneKey = button;
         const dialIndex = Number(button.dataset.phoneKey);
         if (dialIndex === 10 && activePhoneMode === 0) {
-          modeFunctions.hidden = true;
-          avatar.hidden = false;
-          message.hidden = false;
           playResponse({
             face: togetherSong.icon,
             text: togetherSong.title,
             color: "#f6b6dc",
-            audio: "together"
+            audio: togetherSong.file
           });
           return;
         }
         if (dialIndex >= 9) {
           const dial = ["*", "0", "#"][dialIndex - 9];
           const frequency = dial === "*" ? 740 : dial === "#" ? 880 : 261.63;
-          modeFunctions.hidden = true;
-          avatar.hidden = false;
-          message.hidden = false;
           playResponse({
             face: dial,
             text: dial === "0" ? "Number 0!" : `Key ${dial}`,
@@ -966,9 +970,6 @@
           return;
         }
         const key = phoneModes[activePhoneMode].keys[Number(button.dataset.phoneKey)];
-        modeFunctions.hidden = true;
-        avatar.hidden = false;
-        message.hidden = false;
         if (key.type === "song") {
           const song = nurseryTunes[key.index];
           playResponse({ face: song.icon, text: song.title, color: "#f6b6dc", audio: song.file });
@@ -1009,7 +1010,8 @@
 
       callButton.addEventListener("click", () => {
         animateButton(callButton);
-        playPhoneKey(lastPhoneKey || phoneKeys[0]);
+        if (lastResponse) playResponse(lastResponse);
+        else playPhoneKey(phoneKeys[0]);
       });
 
       endButton.addEventListener("click", () => {
