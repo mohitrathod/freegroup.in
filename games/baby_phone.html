@@ -440,12 +440,96 @@
           transition-duration: .01ms !important;
         }
       }
+
+      .start-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: radial-gradient(circle at 50% 20%, #fff3fb 0%, #f7d9ec 40%, #d9ecff 72%, #e6f7d9 100%);
+        text-align: center;
+        transition: opacity .35s ease;
+      }
+
+      .start-screen.dismissed {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .start-card {
+        display: grid;
+        justify-items: center;
+        gap: 10px;
+        max-width: 420px;
+      }
+
+      .start-emoji {
+        font-size: clamp(54px, 16vw, 84px);
+        line-height: 1;
+        filter: drop-shadow(0 8px 14px #b06a9440);
+      }
+
+      .start-card h2 {
+        margin: 4px 0 0;
+        font-size: clamp(28px, 8vw, 42px);
+        letter-spacing: -1px;
+        color: #43213a;
+      }
+
+      .start-card p {
+        margin: 0;
+        max-width: 320px;
+        color: #6b4a61;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      .start-button {
+        min-width: min(260px, 78vw);
+        min-height: 76px;
+        margin-top: 10px;
+        padding: 0 34px;
+        border: 0;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #ffc3e0, #ff9ccc);
+        color: #43213a;
+        font: inherit;
+        font-size: clamp(22px, 6vw, 28px);
+        font-weight: 900;
+        letter-spacing: .01em;
+        cursor: pointer;
+        box-shadow: 0 9px 0 #d98ab4, 0 18px 36px #b06a9440;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      .start-button:active {
+        transform: translateY(4px);
+        box-shadow: 0 5px 0 #d98ab4, 0 12px 26px #b06a9430;
+      }
+
+      .start-hint {
+        color: #8a6b7e;
+        font-size: 12px;
+        letter-spacing: .02em;
+      }
     </style>
     <link rel="stylesheet" href="assets/fullscreen.css">
     <script src="assets/fullscreen.js" defer></script>
 </head>
   <body>
-    <main>
+    <div class="start-screen" id="start-screen">
+      <div class="start-card">
+        <div class="start-emoji" aria-hidden="true">📞</div>
+        <h2>Baby Phone</h2>
+        <p>Tap start to switch on the sound and turn on the toy.</p>
+        <button class="start-button" id="start-button" type="button">▶ Start</button>
+        <p class="start-hint">Plays in fullscreen · best with sound on</p>
+      </div>
+    </div>
+    <main inert>
       <div class="topbar">
         <a data-hide-in-game-view class="home-link" href="../">← FreeGroup</a>
         <button class="game-fullscreen-toggle" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button>
@@ -1007,6 +1091,22 @@
         activePhoneMode = (activePhoneMode + 1) % phoneModes.length;
         renderPhoneMode();
       });
+
+      const startScreen = document.getElementById("start-screen");
+      const startButton = document.getElementById("start-button");
+      startButton.addEventListener("click", () => {
+        const fullscreenButton = document.querySelector(".game-fullscreen-toggle");
+        document.querySelector("main").inert = false;
+        if (!document.fullscreenElement && fullscreenButton.getClientRects().length) {
+          fullscreenButton.click();
+        }
+        startScreen.inert = true;
+        startScreen.classList.add("dismissed");
+        phoneKeys[0].focus({ preventScroll: true });
+        window.setTimeout(() => startScreen.remove(), 400);
+        playTone(523.25, 0, .16, "sine", .5);
+        playTone(783.99, .12, .22, "sine", .5);
+      }, { once: true });
 
       callButton.addEventListener("click", () => {
         animateButton(callButton);
