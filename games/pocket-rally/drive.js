@@ -103,7 +103,7 @@ const posts=[-3,3].map(x=>box(.26,1,.26,0xffae23,x,0,0,gate));
 const crossbar=box(6.3,.45,.4,0xffae23,0,0,0,gate);
 const mission=document.querySelector('#mission');
 const scoreDisplay=document.querySelector('#score');
-let score=0, missionTimer;
+let score=0, missionTimer, collisionCooldown=0;
 const approachArrow=shape(new T.ConeGeometry(.85,2,3),0xffdf42,0,.13,-4.5,gate);
 approachArrow.rotation.x=Math.PI/2;
 approachArrow.scale.z=.04;
@@ -114,6 +114,14 @@ function showMission(){
   mission.replaceChildren(heading,'Follow the gold arrow through gate '+(checkpoint+1)+'.');
   mission.hidden=false;
   missionTimer=setTimeout(()=>mission.hidden=true,4200);
+}
+function flashMission(text){
+  clearTimeout(missionTimer);
+  const heading=document.createElement('strong');
+  heading.textContent=text;
+  mission.replaceChildren(heading);
+  mission.hidden=false;
+  missionTimer=setTimeout(()=>mission.hidden=true,2200);
 }
 function placeGate(){
   const [x,z,barHeight=3.5]=route[checkpoint];
@@ -197,6 +205,77 @@ for(const side of [-1,1]){
 }
 box(2.26,.09,.33,0x27333d,0,1.17,1.84,coupe);
 box(.9,.14,.05,0x27333d,0,.45,-2.29,coupe);
+// Rear-bottom engine mount: one large and one small rotor joined by a belt.
+const engine=new T.Group();
+engine.position.set(0,.42,2.0);
+engine.scale.setScalar(.45);
+coupe.add(engine);
+box(1.7,.4,.4,0x33424f,0,0,0,engine);
+box(1.5,.12,.32,0x8d99a4,0,.26,0,engine);
+for(const side of [-1,1]) box(.1,.32,.34,0x1c242c,side*.78,0,0,engine);
+function gearGeometry(radius,teeth,depth){
+  const gearShape=new T.Shape();
+  const inner=radius*.8;
+  const step=Math.PI*2/teeth;
+  for(let i=0;i<teeth;i++){
+    const base=i*step;
+    [[base,inner],[base+step*.16,radius],[base+step*.34,radius],[base+step*.5,inner]].forEach(([ang,r],index)=>{
+      const px=Math.cos(ang)*r, py=Math.sin(ang)*r;
+      if(i===0&&index===0) gearShape.moveTo(px,py);
+      else gearShape.lineTo(px,py);
+    });
+  }
+  gearShape.closePath();
+  const hole=new T.Path();
+  hole.absarc(0,0,radius*.3,0,Math.PI*2,true);
+  gearShape.holes.push(hole);
+  return new T.ExtrudeGeometry(gearShape,{depth,bevelEnabled:false,curveSegments:16});
+}
+const engineRotors=[];
+for(const [x,radius,teeth] of [[-.34,.30,12],[.40,.17,9]]){
+  const spinner=new T.Group();
+  spinner.position.set(x,0,.22);
+  engine.add(spinner);
+  shape(new T.CylinderGeometry(radius,radius,.2,24),0x6f7982,0,0,0,spinner).rotation.x=Math.PI/2;
+  shape(gearGeometry(radius*.9,teeth,.12),0xa7b0b8,0,0,.1,spinner);
+  shape(new T.CylinderGeometry(radius*.34,radius*.34,.16,14),0xdde3e7,0,0,.16,spinner).rotation.x=Math.PI/2;
+  engineRotors.push({spinner,radius});
+}
+// A tight closed belt runs around both differently sized pulleys.
+const pulleyA={x:-.34,r:.30}, pulleyB={x:.40,r:.17};
+const centerDist=pulleyB.x-pulleyA.x;
+const tangentCos=(pulleyA.r-pulleyB.r)/centerDist;
+const tangentSin=Math.sqrt(1-tangentCos*tangentCos);
+const tangentAngle=Math.acos(tangentCos);
+const beltPoints=[];
+const addBeltPoint=(x,y)=>beltPoints.push(new T.Vector3(x,y,.36));
+addBeltPoint(pulleyA.x+pulleyA.r*tangentCos,pulleyA.r*tangentSin);
+addBeltPoint(pulleyB.x+pulleyB.r*tangentCos,pulleyB.r*tangentSin);
+for(let i=1;i<=24;i++){
+  const angle=tangentAngle-2*tangentAngle*i/24;
+  addBeltPoint(pulleyB.x+pulleyB.r*Math.cos(angle),pulleyB.r*Math.sin(angle));
+}
+addBeltPoint(pulleyA.x+pulleyA.r*tangentCos,-pulleyA.r*tangentSin);
+for(let i=1;i<40;i++){
+  const angle=-tangentAngle-(2*Math.PI-2*tangentAngle)*i/40;
+  addBeltPoint(pulleyA.x+pulleyA.r*Math.cos(angle),pulleyA.r*Math.sin(angle));
+}
+const beltPath=new T.CatmullRomCurve3(beltPoints,true);
+const beltCanvas=document.createElement('canvas');
+beltCanvas.width=64;
+beltCanvas.height=8;
+const beltContext=beltCanvas.getContext('2d');
+beltContext.fillStyle='#1b2229';
+beltContext.fillRect(0,0,64,8);
+beltContext.fillStyle='#3d4852';
+beltContext.fillRect(0,0,10,8);
+const beltTexture=new T.CanvasTexture(beltCanvas);
+beltTexture.colorSpace=T.SRGBColorSpace;
+beltTexture.wrapS=beltTexture.wrapT=T.RepeatWrapping;
+beltTexture.repeat.set(12,1);
+const beltMesh=shape(new T.TubeGeometry(beltPath,120,.03,6,true),0xffffff,0,0,0,engine);
+beltMesh.material.map=beltTexture;
+beltMesh.material.needsUpdate=true;
 const pressed=new Set(), pointers=new Map();
 // Preserve taps that begin and end between animation frames.
 const pendingTaps=new Set();
@@ -231,29 +310,48 @@ onresize=()=>{
 };
 onresize();
 const clock=new T.Clock(), offset=new T.Vector3(), target=new T.Vector3();
-let speed=0, battery=100;
+const fuelCapacity=50;
+let speed=0, fuel=fuelCapacity, wasRefueling=false;
 const status=document.querySelector('output');
 const navigation=document.querySelector('#navigation');
-const charger=box(4,.09,6,0x45c4a1,24,.08,8);
+const navArrow=document.createElement('span');
+navArrow.className='nav-arrow';
+const navText=document.createTextNode('');
+navigation.replaceChildren(navArrow,navText);
+// Fuel station: a red tank and pump replace the old charging pad.
+const fuelStation=new T.Group();
+fuelStation.position.set(31,0,8);
+scene.add(fuelStation);
+box(4,.08,6,0x3a434c,0,.04,0,fuelStation);
+const fuelTank=shape(new T.CylinderGeometry(1.05,1.05,3.4,16),0xd94a3d,0,1.25,-2.3,fuelStation);
+fuelTank.rotation.z=Math.PI/2;
+for(const x of [-1.1,1.1]) box(.16,1.25,.2,0x2b333b,x,.62,-2.3,fuelStation);
+box(.7,1.6,.55,0xe6e9ec,1.8,.8,1.8,fuelStation);
+box(.55,.5,.06,0x1f6f9c,1.8,1.25,2.08,fuelStation);
+box(.12,.7,.12,0x242b32,1.8,.35,1.8,fuelStation);
 
 const signCanvas=document.createElement('canvas');
 signCanvas.width=384;
 signCanvas.height=96;
 const signContext=signCanvas.getContext('2d');
-signContext.fillStyle='#16483c';
+signContext.fillStyle='#8c2f27';
 signContext.fillRect(0,0,384,96);
 signContext.fillStyle='white';
-signContext.font='bold 49px system-ui';
 signContext.textAlign='center';
 signContext.textBaseline='middle';
-signContext.fillText('CHARGING',192,48);
+let signFont=52;
+do{
+  signContext.font=`bold ${signFont}px system-ui`;
+  signFont-=2;
+}while(signContext.measureText('FUEL').width>344 && signFont>18);
+signContext.fillText('FUEL',192,50);
 const signTexture=new T.CanvasTexture(signCanvas);
 signTexture.colorSpace=T.SRGBColorSpace;
-const chargingSign=new T.Sprite(new T.SpriteMaterial({map:signTexture}));
-chargingSign.scale.set(2.4,.6,1);
-chargingSign.position.set(charger.position.x+2.8,1.45,charger.position.z-2);
-scene.add(chargingSign);
-box(.12,1.45,.12,0x16483c,chargingSign.position.x,.725,chargingSign.position.z);
+const fuelSign=new T.Sprite(new T.SpriteMaterial({map:signTexture}));
+fuelSign.scale.set(2.4,.6,1);
+fuelSign.position.set(fuelStation.position.x+2.8,1.45,fuelStation.position.z+2.2);
+scene.add(fuelSign);
+box(.12,1.45,.12,0x8c2f27,fuelSign.position.x,.725,fuelSign.position.z);
 
 const settings=document.querySelector('#settings');
 const cameraButton=document.querySelector('#camera-toggle');
@@ -271,27 +369,32 @@ async function startSound(){
   if(!audio){
     audio=new Audio();
     motor=audio.createOscillator();
-    motor.frequency.value=550;
+    motor.frequency.value=95;
     pulse=audio.createOscillator();
     pulse.frequency.value=30;
     const envelope=audio.createGain();
-    envelope.gain.value=.75;
+    envelope.gain.value=.7;
     const depth=audio.createGain();
-    depth.gain.value=.16;
+    depth.gain.value=.5;
     pulse.connect(depth).connect(envelope.gain);
     pulse.start();
-    // Four-cylinder, four-stroke exhaust pulses twice per crank revolution.
-    const harmonics=new Float32Array([0,.45,.9,.72,.4,.16,.07]);
+    // Heavy diesel straight-six: strong low orders give the bus growl.
+    const harmonics=new Float32Array([0,.9,.72,.58,.42,.3,.2,.13,.08,.05]);
     motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics));
     exhaustFilter=audio.createBiquadFilter();
     exhaustFilter.type='lowpass';
-    exhaustFilter.Q.value=.55;
+    exhaustFilter.Q.value=.8;
+    const body=audio.createBiquadFilter();
+    body.type='peaking';
+    body.frequency.value=180;
+    body.Q.value=1;
+    body.gain.value=6;
     volume=audio.createGain();
     volume.gain.value=0;
     const bassCut=audio.createBiquadFilter();
     bassCut.type='highpass';
-    bassCut.frequency.value=760;
-    motor.connect(envelope).connect(bassCut).connect(exhaustFilter).connect(volume).connect(audio.destination);
+    bassCut.frequency.value=70;
+    motor.connect(envelope).connect(bassCut).connect(body).connect(exhaustFilter).connect(volume).connect(audio.destination);
     motor.start();
   }
   try { await audio.resume(); } catch { /* Retry on the next user gesture. */ }
@@ -407,7 +510,7 @@ renderer.setAnimationLoop(()=>{
   const dt=Math.min(.05,clock.getDelta());
   advanceTraffic(dt);
   const throttle=active('ArrowUp')-active('ArrowDown');
-  speed=T.MathUtils.damp(speed,throttle*(throttle>0?15:7)*(battery>0?1:.25),throttle?1.4:2.4,dt);
+  speed=T.MathUtils.damp(speed,throttle*(throttle>0?15:7)*(fuel>0?1:.25),throttle?1.4:2.4,dt);
   const steering=active('ArrowLeft')-active('ArrowRight');
   if(dt>0) pendingTaps.clear();
   for(const {axle,front} of coupeWheels){
@@ -424,6 +527,7 @@ renderer.setAnimationLoop(()=>{
   const travel=Math.hypot(car.position.x-startX,car.position.z-startZ);
   const roadSpeed=dt>0 ? travel/dt : 0;
   for(const {wheel} of coupeWheels) wheel.rotation.x-=Math.sign(speed)*travel/.46;
+  for(const {spinner,radius} of engineRotors) spinner.rotation.z+=(1.4+Math.abs(speed)*.16)/radius*dt;
   // Ramps rise by less than one metre per metre travelled. A taller
   // step is the side of an overhead deck, which the car can pass under.
   const ground=deck<=previousY+.055+travel ? deck : roadHeight;
@@ -448,21 +552,24 @@ renderer.setAnimationLoop(()=>{
   if(audio){
     const revs=Math.abs(speed)/15;
     const load=Math.abs(throttle);
-    const rpm=900+2100*revs+360*load;
+    const rpm=600+1900*revs+300*load;
     const idleFlutter=(1-revs)*.55*Math.sin(audio.currentTime*8);
-    pulse.frequency.setTargetAtTime(rpm/24+idleFlutter,audio.currentTime,.18);
-    motor.frequency.setTargetAtTime(560+320*revs+30*load,audio.currentTime,.18);
-    exhaustFilter.frequency.setTargetAtTime(1300+380*revs,audio.currentTime,.2);
+    pulse.frequency.setTargetAtTime(rpm/20+idleFlutter,audio.currentTime,.18);
+    motor.frequency.setTargetAtTime(90+70*revs+8*load,audio.currentTime,.18);
+    exhaustFilter.frequency.setTargetAtTime(700+260*revs,audio.currentTime,.2);
     if(soundEnabled && !document.hidden){
-      volume.gain.setTargetAtTime(.045+.075*revs+.02*load,audio.currentTime,.12);
+      volume.gain.setTargetAtTime(.06+.09*revs+.03*load,audio.currentTime,.12);
     }
   }
   const orbit=T.MathUtils.degToRad(angle.valueAsNumber);
   offset.set(Math.sin(orbit)*distance.valueAsNumber,height.valueAsNumber,Math.cos(orbit)*distance.valueAsNumber).applyQuaternion(car.quaternion).add(car.position);
   camera.position.copy(offset);
   camera.lookAt(target.set(-Math.sin(orbit)*4.5,.8,-Math.cos(orbit)*4.5).applyQuaternion(car.quaternion).add(car.position));
-  const charging=Math.abs(speed)<.5 && Math.abs(car.position.x-charger.position.x)<2 && Math.abs(car.position.z-charger.position.z)<3;
-  battery=T.MathUtils.clamp(battery+dt*(charging?8:-Math.abs(speed)*.018),0,100);
+  const refueling=Math.abs(speed)<.5 && Math.abs(car.position.x-fuelStation.position.x)<2.2 && Math.abs(car.position.z-fuelStation.position.z)<3.2;
+  if(refueling && !wasRefueling && fuel<fuelCapacity) flashMission('Fueling…');
+  wasRefueling=refueling;
+  const burn=.02+Math.abs(throttle)*.12+Math.abs(speed)/15*(Math.abs(throttle)>0?.08:.01);
+  fuel=T.MathUtils.clamp(fuel+dt*(refueling?fuelCapacity/5:-burn),0,fuelCapacity);
   let dx=gate.position.x-car.position.x,dz=gate.position.z-car.position.z;
   const nx=Math.sin(gate.rotation.y), nz=Math.cos(gate.rotation.y);
   const before=(startX-gate.position.x)*nx+(startZ-gate.position.z)*nz;
@@ -482,10 +589,24 @@ renderer.setAnimationLoop(()=>{
       dz=gate.position.z-car.position.z;
     }
   }
+  collisionCooldown=Math.max(0,collisionCooldown-dt);
+  for(const vehicle of traffic){
+    const hitX=car.position.x-vehicle.model.position.x, hitZ=car.position.z-vehicle.model.position.z;
+    if(hitX*hitX+hitZ*hitZ<6.25 && Math.abs(car.position.y-vehicle.model.position.y)<1.4){
+      if(!collisionCooldown){
+        score-=25;
+        scoreDisplay.textContent='Score '+score;
+        collisionCooldown=1.2;
+        speed*=-.35;
+        flashMission('Collision · -25 points');
+      }
+    }
+  }
   const bearing=Math.atan2(-dx,-dz)-car.rotation.y;
   const direction=['↑','↖','←','↙','↓','↘','→','↗'][(Math.round(bearing/(Math.PI/4))%8+8)%8];
-  navigation.textContent=direction+' Gate '+(checkpoint+1)+' / '+route.length+' · '+Math.round(Math.hypot(dx,dz))+' m';
-  status.value=Math.round(roadSpeed*3.6)+' km/h  ·  Battery '+Math.ceil(battery)+'%'+(charging ? (battery<100?' · Charging':' · Fully charged') : '');
+  navArrow.textContent=direction;
+  navText.nodeValue=' Gate '+(checkpoint+1)+' / '+route.length+' · '+Math.round(Math.hypot(dx,dz))+' m';
+  status.value=String(Math.round(roadSpeed*3.6)).padStart(3,'0')+' km/h  ·  Fuel '+fuel.toFixed(3).padStart(7,'0')+' L'+(refueling ? (fuel<fuelCapacity?' · Fueling':' · Tank full') : (fuel<=0?' · Empty!':''));
   renderer.render(scene,camera);
 });
 
