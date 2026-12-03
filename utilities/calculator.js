@@ -86,7 +86,7 @@ keypad.addEventListener('pointercancel', releaseKey);
 document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
 
-  const key = event.key === 'Enter' && !event.target.closest('button, a') ? '=' : event.key;
+  const key = event.key === 'Enter' && !event.target.closest('a') ? '=' : event.key;
   if (!/^[0-9.+*/=-]$/.test(key) && key !== 'Escape' && key !== 'Backspace') return;
 
   event.preventDefault();

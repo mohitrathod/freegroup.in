@@ -141,12 +141,16 @@ for(const side of [-1,1]){
 box(2.26,.09,.33,0x27333d,0,1.17,1.84,coupe);
 box(.9,.14,.05,0x27333d,0,.45,-2.29,coupe);
 const pressed=new Set(), pointers=new Map();
+// Preserve taps that begin and end between animation frames.
+const pendingTaps=new Set();
 for(const button of document.querySelectorAll('[data-key]')){
   button.onpointerdown=e=>{
     button.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,button.dataset.key);
+    pendingTaps.add(button.dataset.key);
     button.classList.add('on');
   };
+  button.onpointercancel=()=>pendingTaps.delete(button.dataset.key);
   button.onlostpointercapture=e=>{
     pointers.delete(e.pointerId);
     button.classList.toggle('on',[...pointers.values()].includes(button.dataset.key));
@@ -157,11 +161,12 @@ onkeyup=e=>pressed.delete(e.key);
 function releaseControls(){
   pressed.clear();
   pointers.clear();
+  pendingTaps.clear();
   document.querySelectorAll('button.on').forEach(button=>button.classList.remove('on'));
 }
 window.addEventListener('blur',releaseControls);
 window.addEventListener('pagehide',releaseControls);
-const active=key=>Number(pressed.has(key)||[...pointers.values()].includes(key));
+const active=key=>Number(pendingTaps.has(key)||pressed.has(key)||[...pointers.values()].includes(key));
 onresize=()=>{
   renderer.setSize(innerWidth,innerHeight);
   camera.aspect=innerWidth/innerHeight;
@@ -173,6 +178,25 @@ let speed=0, battery=100;
 const status=document.querySelector('output');
 const navigation=document.querySelector('#navigation');
 const charger=box(4,.09,6,0x45c4a1,24,.08,8);
+
+const signCanvas=document.createElement('canvas');
+signCanvas.width=384;
+signCanvas.height=96;
+const signContext=signCanvas.getContext('2d');
+signContext.fillStyle='#16483c';
+signContext.fillRect(0,0,384,96);
+signContext.fillStyle='white';
+signContext.font='bold 49px system-ui';
+signContext.textAlign='center';
+signContext.textBaseline='middle';
+signContext.fillText('CHARGING',192,48);
+const signTexture=new T.CanvasTexture(signCanvas);
+signTexture.colorSpace=T.SRGBColorSpace;
+const chargingSign=new T.Sprite(new T.SpriteMaterial({map:signTexture}));
+chargingSign.scale.set(2.4,.6,1);
+chargingSign.position.set(charger.position.x+2.8,1.45,charger.position.z-2);
+scene.add(chargingSign);
+box(.12,1.45,.12,0x16483c,chargingSign.position.x,.725,chargingSign.position.z);
 
 const settings=document.querySelector('#settings');
 const cameraButton=document.querySelector('#camera-toggle');
@@ -310,6 +334,7 @@ renderer.setAnimationLoop(()=>{
   const throttle=active('ArrowUp')-active('ArrowDown');
   speed=T.MathUtils.damp(speed,throttle*(throttle>0?15:7)*(battery>0?1:.25),throttle?1.4:2.4,dt);
   const steering=active('ArrowLeft')-active('ArrowRight');
+  if(dt>0) pendingTaps.clear();
   for(const {axle,front} of coupeWheels){
     if(front) axle.rotation.y=T.MathUtils.damp(axle.rotation.y,steering*.48,12,dt);
   }
@@ -360,7 +385,7 @@ renderer.setAnimationLoop(()=>{
   offset.set(Math.sin(orbit)*distance.valueAsNumber,height.valueAsNumber,Math.cos(orbit)*distance.valueAsNumber).applyQuaternion(car.quaternion).add(car.position);
   camera.position.copy(offset);
   camera.lookAt(target.set(-Math.sin(orbit)*4.5,.8,-Math.cos(orbit)*4.5).applyQuaternion(car.quaternion).add(car.position));
-  const charging=Math.abs(speed)<.5 && Math.abs(car.position.x-charger.position.x)<2 && Math.abs(car.position.z-8)<3;
+  const charging=Math.abs(speed)<.5 && Math.abs(car.position.x-charger.position.x)<2 && Math.abs(car.position.z-charger.position.z)<3;
   battery=T.MathUtils.clamp(battery+dt*(charging?8:-Math.abs(speed)*.018),0,100);
   let dx=gate.position.x-car.position.x,dz=gate.position.z-car.position.z;
   const nx=Math.sin(gate.rotation.y), nz=Math.cos(gate.rotation.y);
@@ -384,6 +409,6 @@ renderer.setAnimationLoop(()=>{
   const bearing=Math.atan2(-dx,-dz)-car.rotation.y;
   const direction=['↑','↖','←','↙','↓','↘','→','↗'][(Math.round(bearing/(Math.PI/4))%8+8)%8];
   navigation.textContent=direction+' Gate '+(checkpoint+1)+' / '+route.length+' · '+Math.round(Math.hypot(dx,dz))+' m';
-  status.value=Math.round(roadSpeed*3.6)+' km/h  ·  Battery '+Math.ceil(battery)+'%'+(charging&&battery<100?' ⚡':'');
+  status.value=Math.round(roadSpeed*3.6)+' km/h  ·  Battery '+Math.ceil(battery)+'%'+(charging ? (battery<100?' · Charging':' · Fully charged') : '');
   renderer.render(scene,camera);
 });
