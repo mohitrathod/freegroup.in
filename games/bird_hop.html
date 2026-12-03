@@ -26,7 +26,7 @@ button{border:3px solid #26384b;background:#ffad23;border-radius:12px;padding:12
 .home-link{position:absolute;z-index:2;top:10px;left:10px;padding:6px 10px;border:3px solid #26384b;border-radius:10px;background:#fff5bd;color:#17334b;font-size:13px;font-weight:900;text-decoration:none;box-shadow:3px 3px 0 #26384b}
 </style><link rel="stylesheet" href="assets/fullscreen.css">
 <script src="assets/fullscreen.js" defer></script>
-</head><body><div id="game"><a data-hide-in-game-view class="home-link" href="../" aria-label="Back to FreeGroup">← FreeGroup</a><button class="game-fullscreen-toggle corner" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button><canvas id="c"></canvas><div id="overlay"><div class="panel"><h1>🐤 BIRD HOP</h1><p>Tap anywhere to flap!</p><button id="play">PLAY</button></div></div></div>
+</head><body><div id="game"><a data-hide-in-game-view class="home-link" href="../" aria-label="Back to FreeGroup">← FreeGroup</a><button class="game-share-toggle corner" type="button" aria-label="Share this game" title="Share this game">⤴</button><button class="game-fullscreen-toggle corner" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button><canvas id="c"></canvas><div id="overlay"><div class="panel"><h1>🐤 BIRD HOP</h1><p>Tap anywhere to flap!</p><button id="play">PLAY</button></div></div></div>
 <script>
 const canvas=document.getElementById('c'),ctx=canvas.getContext('2d'),ov=document.getElementById('overlay');
 let W,H, bird, pipes,score,best=+(localStorage.birdhopbest||0),running=false,started=false,frame=0,ground=70;

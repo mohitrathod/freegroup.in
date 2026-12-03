@@ -30,3 +30,34 @@
 .game-view-active [data-hide-in-game-view] {
   display: none !important;
 }
+
+.game-share-toggle {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 10px;
+  background: rgb(16 28 36 / 18%);
+  color: white;
+  font: 20px/1 system-ui, sans-serif;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 55%);
+  cursor: pointer;
+  touch-action: manipulation;
+  opacity: .55;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.game-share-toggle:hover,
+.game-share-toggle:focus-visible {
+  opacity: 1;
+}
+
+.game-share-toggle.corner {
+  position: absolute;
+  z-index: 3;
+  top: max(10px, env(safe-area-inset-top));
+  right: calc(max(10px, env(safe-area-inset-right)) + 52px);
+}
