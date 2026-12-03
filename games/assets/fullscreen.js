@@ -49,35 +49,6 @@
   });
 })();
 
-(() => {
-  const button = document.querySelector('.game-share-toggle');
-  if (!button) return;
-  button.addEventListener('click', async () => {
-    const description = document.querySelector('meta[name="description"]');
-    const data = {
-      title: document.title,
-      text: description ? description.content : '',
-      url: location.href,
-    };
-    try {
-      if (navigator.share) {
-        await navigator.share(data);
-        return;
-      }
-      await navigator.clipboard.writeText(location.href);
-      const previous = button.textContent;
-      button.textContent = '✓';
-      button.title = 'Link copied';
-      setTimeout(() => {
-        button.textContent = previous;
-        button.title = 'Share this game';
-      }, 1500);
-    } catch {
-      /* Share cancelled or unavailable. */
-    }
-  });
-})();
-
 // Play a soft chime once the game has finished loading and is ready to play.
 (() => {
   const Audio = window.AudioContext || window.webkitAudioContext;
