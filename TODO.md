@@ -1,12 +1,12 @@
 # TODO
 
-## Completed — Pocket Rally vertical loop
+## Completed — Remote Control Car Online vertical loop
 
 Implemented on the grass at (12, 24). Headless Chromium checks covered a coasting lap, a powered lap, and low-speed detachment. The original design notes follow.
 
 ### Relevant files
-- `games/pocket-rally/drive.js` — game logic, track height sampling, car physics, animation loop, camera.
-- `games/pocket-rally/index.html` — HUD/canvas markup and mobile controls.
+- `games/remote-control-car-online/drive.js` — game logic, track height sampling, car physics, animation loop, camera.
+- `games/remote-control-car-online/index.html` — HUD/canvas markup and mobile controls.
 
 ### Current architecture (important constraints)
 - The car is driven in the XZ plane with yaw only (`car.rotation.y`). Forward is local `-Z`.
@@ -34,8 +34,8 @@ Implemented on the grass at (12, 24). Headless Chromium checks covered a coastin
 8. Camera: while looping, keep the camera upright (yaw-only orientation) so it does not go underground; the car itself should tumble. Clamp nothing else unexpectedly.
 
 ### Acceptance checks
-- `cp games/pocket-rally/drive.js /tmp/drive.mjs && node --check /tmp/drive.mjs`
-- Load `http://localhost:8000/games/pocket-rally/` with the headless Chromium used previously; HUD should show `000 km/h  ·  Fuel ...`; no console errors.
+- `cp games/remote-control-car-online/drive.js /tmp/drive.mjs && node --check /tmp/drive.mjs`
+- Load `http://localhost:8000/games/remote-control-car-online/` with the headless Chromium used previously; HUD should show `000 km/h  ·  Fuel ...`; no console errors.
 - Manual: drive to the loop from the left heading +X. Car should ride up the inside smoothly, be upside-down at the top, and exit at the bottom without teleporting. Entering too slow should make it fall off rather than cheat.
 
 ### Note
