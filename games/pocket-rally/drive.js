@@ -1,0 +1,389 @@
+import * as T from './three.module.min.js';
+
+const renderer = new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene = new T.Scene();
+scene.background = new T.Color(0xb8e8f2);
+scene.fog = new T.FogExp2(0xb8e8f2,.012);
+const camera = new T.PerspectiveCamera(55,1,.1,180);
+scene.add(new T.HemisphereLight(0xfff6df,0xaec6bb,2.3));
+const sun = new T.DirectionalLight(0xffdfac,2);
+sun.position.set(-6,12,5);
+scene.add(sun);
+function shape(geometry,color,x,y,z,parent=scene){
+  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({color,flatShading:true}));
+  mesh.position.set(x,y,z);
+  parent.add(mesh);
+  return mesh;
+}
+function box(w,h,d,color,x,y,z,parent){
+  return shape(new T.BoxGeometry(w,h,d),color,x,y,z,parent);
+}
+box(220,.3,220,0x8cc57c,0,-.17,0);
+// Three avenues meet four cross streets. Leave the intersections clear.
+const avenues=[-28,-4,24], streets=[-36,-12,10,34];
+for(const x of avenues){
+  box(7,.08,77,0x495968,x,.01,-1);
+  for(let z=-38;z<38;z+=4){
+    if(streets.every(cross=>Math.abs(cross-z)>4)) box(.14,.04,1.8,0xffdf88,x,.07,z);
+  }
+}
+for(const z of streets){
+  box(59,.09,7,0x495968,-2,.015,z);
+  for(let x=-31;x<28;x+=4){
+    if(avenues.every(cross=>Math.abs(cross-x)>4)) box(1.8,.04,.14,0xffdf88,x,.07,z);
+  }
+}
+// A diagonal shortcut connects opposite corners of the central block.
+const shortcut=box(5,.08,Math.hypot(28,22),0x667887,10,.01,-1);
+shortcut.rotation.y=Math.atan2(28,22);
+// Jump approaches need higher crossbars for a full-speed crossing.
+const route=[[24,-12,6],[-4,-12],[-28,-12],[-28,34,8],[-4,34],[-4,-36,8],[24,-36],[24,10,6],[-4,-12]];
+let checkpoint=0;
+const gate=new T.Group();
+scene.add(gate);
+const posts=[-3,3].map(x=>box(.26,1,.26,0xffae23,x,0,0,gate));
+const crossbar=box(6.3,.45,.4,0xffae23,0,0,0,gate);
+const mission=document.querySelector('#mission');
+const scoreDisplay=document.querySelector('#score');
+let score=0, missionTimer;
+const approachArrow=shape(new T.ConeGeometry(.85,2,3),0xffdf42,0,.13,-4.5,gate);
+approachArrow.rotation.x=Math.PI/2;
+approachArrow.scale.z=.04;
+function showMission(){
+  clearTimeout(missionTimer);
+  const heading=document.createElement('strong');
+  heading.textContent=score ? '+100 points · Next mission' : 'Mission · 100 points';
+  mission.replaceChildren(heading,'Follow the gold arrow through gate '+(checkpoint+1)+'.');
+  mission.hidden=false;
+  missionTimer=setTimeout(()=>mission.hidden=true,4200);
+}
+function placeGate(){
+  const [x,z,barHeight=3.5]=route[checkpoint];
+  crossbar.position.y=barHeight;
+  for(const post of posts){
+    post.position.y=barHeight/2;
+    post.scale.y=barHeight;
+  }
+  const last=score===0 ? [23,8] : route[(checkpoint+route.length-1)%route.length];
+  gate.position.set(x,0,z);
+  gate.rotation.y=Math.atan2(x-last[0],z-last[1]);
+  showMission();
+}
+placeGate();
+for(let i=0;i<44;i++){
+  const angle=i*2.4, radius=49+(i%5)*3;
+  const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
+  box(.8,2,.8,0xab7654,x,1,z);
+  shape(new T.ConeGeometry(2.3,5,7),0x358b70,x,4,z);
+}
+for(let i=0;i<12;i++){
+  const x=(i%2?1:-1)*14,z=Math.floor(i/2)*8-20;
+  box(1,.18,1,0xff923d,x,.18,z);
+  shape(new T.ConeGeometry(.42,1.25,12),0xff793d,x,.85,z);
+}
+const car=new T.Group();
+scene.add(car);
+car.position.set(23,.06,8);
+// Cross sections run from the nose to the tail in local driving coordinates.
+function panels(sections,color,parent){
+  const vertices=[];
+  for(let i=1;i<sections.length;i++){
+    const [front,back]=sections.slice(i-1,i+1);
+    vertices.push(front[0],front[1],back[0],front[1],back[1],back[0]);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3));
+  geometry.computeVertexNormals();
+  const mesh=shape(geometry,color,0,0,0,parent);
+  mesh.material.side=T.DoubleSide;
+  return mesh;
+}
+const coupe=new T.Group();
+car.add(coupe);
+
+// Each station defines lengthwise position, half-width and shoulder height.
+const shoulders=[[-2.28,.78,.56],[-1.94,1.04,.80],[-1.0,1.13,.93],
+  [.55,1.12,.99],[1.58,1.15,.94],[2.1,1.02,.85]];
+for(const side of [-1,1]){
+  panels(shoulders.map(([z,w,h])=>[[side*w,h,z],[side*(w-.09),.37,z]]),0xc91c2a,coupe);
+  panels(shoulders.map(([z,w,h])=>[[side*(w-.09),.37,z],[side*(w-.12),.28,z]]),0x202936,coupe);
+}
+panels(shoulders.map(([z,w,h])=>[[-w,h,z],[w,h,z]]),0xf33239,coupe);
+for(const [z,w,h] of [shoulders[0],shoulders.at(-1)]){
+  panels([[[-w+.09,.36,z],[w-.09,.36,z]],[[-w,h,z],[w,h,z]]],0xd82332,coupe);
+}
+const coupeWheels=[];
+const cabin=[[-.98,.89,.94],[-.32,.77,1.51],[.47,.76,1.53],[1.27,.92,.98]];
+for(let i=1;i<cabin.length;i++){
+  panels(cabin.slice(i-1,i+1).map(([z,w,h])=>[[-w,h,z],[w,h,z]]),
+    i===2?0xff3940:0x253e50,coupe);
+}
+for(const side of [-1,1]){
+  panels(cabin.map(([z,w,h])=>[[side*w,h,z],[side*.94,.95,z]]),0x243442,coupe);
+  box(.46,.095,.14,0xd6f8ff,side*.64,.65,-2.15,coupe);
+  box(.57,.10,.055,0xff5949,side*.61,.75,2.11,coupe);
+  box(.08,.21,.14,0x252c34,side*.75,1.03,1.84,coupe);
+  for(const z of [-1.36,1.32]){
+    const axle=new T.Group();
+    axle.position.set(side*1.06,.46,z);
+    coupe.add(axle);
+    const wheel=new T.Group();
+    axle.add(wheel);
+    shape(new T.CylinderGeometry(.46,.46,.32,20),0x1e242a,0,0,0,wheel).rotation.z=Math.PI/2;
+    shape(new T.CylinderGeometry(.31,.31,.34,16),0x434f5c,0,0,0,wheel).rotation.z=Math.PI/2;
+    for(let spoke=0;spoke<3;spoke++){
+      box(.035,.53,.055,0xcbd4da,side*.18,0,0,wheel).rotation.x=spoke*Math.PI/3;
+    }
+    coupeWheels.push({axle,wheel,front:z<0});
+  }
+}
+box(2.26,.09,.33,0x27333d,0,1.17,1.84,coupe);
+box(.9,.14,.05,0x27333d,0,.45,-2.29,coupe);
+const pressed=new Set(), pointers=new Map();
+for(const button of document.querySelectorAll('[data-key]')){
+  button.onpointerdown=e=>{
+    button.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId,button.dataset.key);
+    button.classList.add('on');
+  };
+  button.onlostpointercapture=e=>{
+    pointers.delete(e.pointerId);
+    button.classList.toggle('on',[...pointers.values()].includes(button.dataset.key));
+  };
+}
+onkeydown=e=>{if(e.target.tagName!=='INPUT' && e.key.startsWith('Arrow')){e.preventDefault();pressed.add(e.key)}};
+onkeyup=e=>pressed.delete(e.key);
+function releaseControls(){
+  pressed.clear();
+  pointers.clear();
+  document.querySelectorAll('button.on').forEach(button=>button.classList.remove('on'));
+}
+window.addEventListener('blur',releaseControls);
+window.addEventListener('pagehide',releaseControls);
+const active=key=>Number(pressed.has(key)||[...pointers.values()].includes(key));
+onresize=()=>{
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+};
+onresize();
+const clock=new T.Clock(), offset=new T.Vector3(), target=new T.Vector3();
+let speed=0, battery=100;
+const status=document.querySelector('output');
+const navigation=document.querySelector('#navigation');
+const charger=box(4,.09,6,0x45c4a1,24,.08,8);
+
+const settings=document.querySelector('#settings');
+const cameraButton=document.querySelector('#camera-toggle');
+cameraButton.onclick=()=>{
+  settings.hidden=!settings.hidden;
+  cameraButton.setAttribute('aria-expanded',String(!settings.hidden));
+};
+const angle=document.querySelector('#angle'), height=document.querySelector('#height'), distance=document.querySelector('#distance');
+const soundButton=document.querySelector('#sound');
+let audio, motor, volume, exhaustFilter, soundEnabled=true;
+async function startSound(){
+  if(!soundEnabled || audio?.state==="running") return;
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio){soundButton.textContent='Audio unavailable';soundButton.disabled=true;return;}
+  if(!audio){
+    audio=new Audio();
+    motor=audio.createOscillator();
+    // Four-cylinder, four-stroke exhaust pulses twice per crank revolution.
+    const harmonics=new Float32Array([0,.85,1,.66,.35,.14,.06]);
+    motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics));
+    exhaustFilter=audio.createBiquadFilter();
+    exhaustFilter.type='lowpass';
+    exhaustFilter.Q.value=.55;
+    volume=audio.createGain();
+    volume.gain.value=0;
+    motor.connect(exhaustFilter).connect(volume).connect(audio.destination);
+    motor.start();
+  }
+  try { await audio.resume(); } catch { /* Retry on the next user gesture. */ }
+}
+for(const event of ['pointerdown','pointerup','keydown','click']){
+  window.addEventListener(event,e=>{if(e.target!==soundButton) startSound();},{passive:true});
+}
+soundButton.onclick=()=>{
+  soundEnabled=!soundEnabled;
+  if(soundEnabled) startSound();
+  else if(volume){
+    const now=audio.currentTime;
+    const level=volume.gain.value;
+    volume.gain.cancelScheduledValues(now);
+    volume.gain.setValueAtTime(level,now);
+    volume.gain.linearRampToValueAtTime(0,now+.05);
+  }
+  soundButton.textContent=soundEnabled?'Sound on':'Sound off';
+  soundButton.setAttribute('aria-pressed',String(soundEnabled));
+};
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){
+    releaseControls();
+    if(audio){
+      volume.gain.cancelScheduledValues(audio.currentTime);
+      volume.gain.setValueAtTime(0,audio.currentTime);
+    }
+  }
+});
+const ramps=[{x:24,z:-3,length:12,rise:2.8},{x:-4,z:-25,length:12,rise:3.3}];
+function rampHeight(ramp,z){
+  const progress=(ramp.z+ramp.length/2-z)/ramp.length;
+  return ramp.rise*Math.sin(Math.PI*T.MathUtils.clamp(progress,0,1))**2;
+}
+for(const ramp of ramps){
+  const sections=[];
+  for(let i=0;i<=20;i++){
+    const z=ramp.z+ramp.length*(.5-i/20);
+    const y=.11+rampHeight(ramp,z);
+    sections.push([[ramp.x-3.24,y,z],[ramp.x+3.24,y,z]]);
+  }
+  panels(sections,0xff7216,scene);
+  for(const side of [0,1]){
+    panels(sections.map(pair=>{
+      const [x,y,z]=pair[side];
+      return [[x,.05,z],[x,y+.12,z]];
+    }),0xffa327,scene);
+  }
+}
+// Sample the same deck triangles for the artwork and the tyres.
+const stuntTriangles=[];
+function buildStuntLane(stations){
+  const edges=stations.map(({x,z,y,heading,bank=0})=>{
+    return [-1,1].map(side=>[
+      x+side*3.6*Math.cos(heading), y+side*bank, z+side*3.6*Math.sin(heading)
+    ]);
+  });
+  panels(edges,0xff680c,scene);
+  for(const side of [0,1]){
+    panels(edges.map(pair=>{
+      const [x,y,z]=pair[side];
+      return [[x,y-.22,z],[x,y+.19,z]];
+    }),0xffad24,scene);
+  }
+  for(let i=1;i<edges.length;i++){
+    const [a,b]=edges[i-1], [c,d]=edges[i];
+    stuntTriangles.push([a,b,c],[b,d,c]);
+    const station=stations[i];
+    if(i%5===0 && station.y>1){
+      box(.6,station.y,.65,0x345c73,station.x,station.y/2,station.z);
+    }
+  }
+}
+const climb=[];
+for(let i=0;i<=22;i++){
+  const t=i/22;
+  climb.push({x:-28,z:32-i,y:.11+3.6*(1-Math.cos(Math.PI*t))/2,heading:0});
+}
+for(let i=1;i<=24;i++){
+  const angle=Math.PI*i/48;
+  climb.push({x:-18-10*Math.cos(angle),z:10-10*Math.sin(angle),
+    y:3.71,heading:angle,bank:-.85*Math.sin(angle*2)});
+}
+for(let i=1;i<=9;i++){
+  climb.push({x:-18+i,z:0,y:3.71+.028*i*i,heading:Math.PI/2});
+}
+buildStuntLane(climb);
+const landing=[];
+for(let i=0;i<=15;i++){
+  landing.push({x:-4+i,z:0,y:.11+5.1*(1-i/15)**1.5,heading:Math.PI/2});
+}
+buildStuntLane(landing);
+function stuntHeight(x,z){
+  for(const [a,b,c] of stuntTriangles){
+    const bx=b[0]-a[0], bz=b[2]-a[2], cx=c[0]-a[0], cz=c[2]-a[2];
+    const dx=x-a[0], dz=z-a[2], det=bx*cz-bz*cx;
+    const u=(dx*cz-dz*cx)/det, v=(bx*dz-bz*dx)/det;
+    if(u>=0 && v>=0 && u+v<=1) return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]);
+  }
+  return .06;
+}
+function trackHeight(x,z){
+  const ramp=ramps.find(r=>Math.abs(x-r.x)<=3.24 && Math.abs(z-r.z)<=r.length/2);
+  return ramp ? .11+rampHeight(ramp,z) : stuntHeight(x,z);
+}
+let verticalSpeed=0;
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(.05,clock.getDelta());
+  const throttle=active('ArrowUp')-active('ArrowDown');
+  speed=T.MathUtils.damp(speed,throttle*(throttle>0?15:7)*(battery>0?1:.25),throttle?1.4:2.4,dt);
+  const steering=active('ArrowLeft')-active('ArrowRight');
+  for(const {axle,front} of coupeWheels){
+    if(front) axle.rotation.y=T.MathUtils.damp(axle.rotation.y,steering*.48,12,dt);
+  }
+  car.rotation.y+=steering*Math.tanh(speed/4)*2*dt;
+  const startX=car.position.x,startZ=car.position.z;
+  car.translateZ(-speed*dt);
+  car.position.x=T.MathUtils.clamp(car.position.x,-40,40);
+  car.position.z=T.MathUtils.clamp(car.position.z,-43,43);
+  const roadHeight=.06;
+  const deck=trackHeight(car.position.x,car.position.z);
+  const previousY=car.position.y;
+  const travel=Math.hypot(car.position.x-startX,car.position.z-startZ);
+  const roadSpeed=dt>0 ? travel/dt : 0;
+  for(const {wheel} of coupeWheels) wheel.rotation.x-=Math.sign(speed)*travel/.46;
+  // Ramps rise by less than one metre per metre travelled. A taller
+  // step is the side of an overhead deck, which the car can pass under.
+  const ground=deck<=previousY+.055+travel ? deck : roadHeight;
+  verticalSpeed-=19*dt;
+  car.position.y=Math.max(ground,previousY+verticalSpeed*dt);
+  const forwardX=-Math.sin(car.rotation.y), forwardZ=-Math.cos(car.rotation.y);
+  const nearHeight=(dx,dz)=>{
+    const y=trackHeight(car.position.x+dx,car.position.z+dz);
+    return Math.abs(y-ground)<=1 ? y : ground;
+  };
+  const slope=nearHeight(forwardX,forwardZ)-nearHeight(-forwardX,-forwardZ);
+  if(car.position.y===ground && dt>0){
+    // A join between road and ramp may contain a small step. Only the
+    // grade traversed by the tyres can supply launch velocity.
+    verticalSpeed=T.MathUtils.clamp((ground-previousY)/dt,-travel/dt,travel/dt);
+  }
+  const grounded=car.position.y-ground<.1;
+  const bank=grounded ? Math.atan2(nearHeight(-forwardZ,forwardX)-nearHeight(forwardZ,-forwardX),2) : 0;
+  coupe.rotation.z=T.MathUtils.damp(coupe.rotation.z,bank,10,dt);
+  const pitch=grounded?Math.atan2(slope,2):Math.atan2(verticalSpeed*Math.sign(speed),Math.max(5,Math.abs(speed)));
+  coupe.rotation.x=T.MathUtils.damp(coupe.rotation.x,pitch,9,dt);
+  if(audio){
+    const revs=Math.abs(speed)/15;
+    const load=Math.abs(throttle);
+    const rpm=900+2100*revs+360*load;
+    const idleFlutter=(1-revs)*.55*Math.sin(audio.currentTime*8);
+    motor.frequency.setTargetAtTime(rpm/30+idleFlutter,audio.currentTime,.18);
+    exhaustFilter.frequency.setTargetAtTime(210+170*revs,audio.currentTime,.2);
+    if(soundEnabled && !document.hidden){
+      volume.gain.setTargetAtTime(.022+.036*revs+.008*load,audio.currentTime,.12);
+    }
+  }
+  const orbit=T.MathUtils.degToRad(angle.valueAsNumber);
+  offset.set(Math.sin(orbit)*distance.valueAsNumber,height.valueAsNumber,Math.cos(orbit)*distance.valueAsNumber).applyQuaternion(car.quaternion).add(car.position);
+  camera.position.copy(offset);
+  camera.lookAt(target.set(-Math.sin(orbit)*4.5,.8,-Math.cos(orbit)*4.5).applyQuaternion(car.quaternion).add(car.position));
+  const charging=Math.abs(speed)<.5 && Math.abs(car.position.x-charger.position.x)<2 && Math.abs(car.position.z-8)<3;
+  battery=T.MathUtils.clamp(battery+dt*(charging?8:-Math.abs(speed)*.018),0,100);
+  let dx=gate.position.x-car.position.x,dz=gate.position.z-car.position.z;
+  const nx=Math.sin(gate.rotation.y), nz=Math.cos(gate.rotation.y);
+  const before=(startX-gate.position.x)*nx+(startZ-gate.position.z)*nz;
+  const after=-dx*nx-dz*nz;
+  // Interpolate the exact point where this movement crosses the gate plane.
+  if(before<0 && after>=0){
+    const t=-before/(after-before);
+    const crossX=startX+(car.position.x-startX)*t-gate.position.x;
+    const crossZ=startZ+(car.position.z-startZ)*t-gate.position.z;
+    const roofAtCrossing=previousY+(car.position.y-previousY)*t+1.53;
+    if(Math.abs(crossX*nz-crossZ*nx)<3 && roofAtCrossing<crossbar.position.y-.225){
+      score+=100;
+      scoreDisplay.textContent='Score '+score;
+      checkpoint=(checkpoint+1)%route.length;
+      placeGate();
+      dx=gate.position.x-car.position.x;
+      dz=gate.position.z-car.position.z;
+    }
+  }
+  const bearing=Math.atan2(-dx,-dz)-car.rotation.y;
+  const direction=['↑','↖','←','↙','↓','↘','→','↗'][(Math.round(bearing/(Math.PI/4))%8+8)%8];
+  navigation.textContent=direction+' Gate '+(checkpoint+1)+' / '+route.length+' · '+Math.round(Math.hypot(dx,dz))+' m';
+  status.value=Math.round(roadSpeed*3.6)+' km/h  ·  Battery '+Math.ceil(battery)+'%'+(charging&&battery<100?' ⚡':'');
+  renderer.render(scene,camera);
+});
