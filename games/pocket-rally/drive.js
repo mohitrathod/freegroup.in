@@ -37,6 +37,63 @@ for(const z of streets){
 // A diagonal shortcut connects opposite corners of the central block.
 const shortcut=box(5,.08,Math.hypot(28,22),0x667887,10,.01,-1);
 shortcut.rotation.y=Math.atan2(28,22);
+// The perimeter road rejoins the grid at both ends and via two side streets.
+const perimeter=new T.CurvePath();
+let roadPoint=new T.Vector3(-28,0,-39);
+function roadLine(x,z){
+  const end=new T.Vector3(x,0,z);
+  perimeter.add(new T.LineCurve3(roadPoint,end));
+  roadPoint=end;
+}
+function roadBend(cx,cz,x,z){
+  const end=new T.Vector3(x,0,z);
+  perimeter.add(new T.QuadraticBezierCurve3(roadPoint,new T.Vector3(cx,0,cz),end));
+  roadPoint=end;
+}
+roadLine(28,-39); roadBend(36,-39,36,-31);
+roadLine(36,31); roadBend(36,39,28,39);
+roadLine(-28,39); roadBend(-36,39,-36,31);
+roadLine(-36,-31); roadBend(-36,-39,-28,-39);
+const roadLength=perimeter.getLength();
+const roadEdges=[];
+for(let i=0;i<=200;i++){
+  const t=i/200, middle=perimeter.getPoint(t), tangent=perimeter.getTangent(t);
+  roadEdges.push([-3,3].map(side=>[middle.x+side*tangent.z,.048,middle.z-side*tangent.x]));
+  if(i%4===0 && i<200){
+    const stripe=box(.13,.015,1.7,0xffdf88,middle.x,.062,middle.z);
+    stripe.rotation.y=Math.atan2(tangent.x,tangent.z);
+  }
+}
+panels(roadEdges,0x495968,scene);
+box(12,.09,6,0x495968,31,.008,10);
+box(9,.09,6,0x495968,-32,.008,-12);
+
+const traffic=[0x397ad9,0xffb83e,0x755ec0,0x36978d].map((color,i)=>{
+  const model=new T.Group();
+  scene.add(model);
+  box(1.7,.58,3.35,color,0,.68,0,model);
+  box(1.42,.54,1.58,0x344c5d,0,1.20,.10,model);
+  box(1.45,.10,1.6,color,0,1.51,.10,model);
+  for(const side of [-1,1]){
+    box(.40,.13,.05,0xfff1b5,side*.54,.78,1.68,model);
+    box(.42,.13,.05,0xff4949,side*.54,.78,-1.68,model);
+    for(const z of [-1.04,1.04]){
+      shape(new T.CylinderGeometry(.35,.35,.2,10),0x25313a,side*.83,.35,z,model).rotation.z=Math.PI/2;
+    }
+  }
+  return {model,progress:i/4,direction:i%2===0?1:-1};
+});
+const trafficPoint=new T.Vector3(),trafficHeading=new T.Vector3();
+function advanceTraffic(dt){
+  for(const vehicle of traffic){
+    vehicle.progress=(vehicle.progress+vehicle.direction*6*dt/roadLength+1)%1;
+    perimeter.getPoint(vehicle.progress,trafficPoint);
+    perimeter.getTangent(vehicle.progress,trafficHeading).multiplyScalar(vehicle.direction);
+    vehicle.model.position.set(trafficPoint.x-1.45*trafficHeading.z,.055,trafficPoint.z+1.45*trafficHeading.x);
+    vehicle.model.rotation.y=Math.atan2(trafficHeading.x,trafficHeading.z);
+  }
+}
+
 // Jump approaches need higher crossbars for a full-speed crossing.
 const route=[[24,-12,6],[-4,-12],[-28,-12],[-28,34,8],[-4,34],[-4,-36,8],[24,-36],[24,10,6],[-4,-12]];
 let checkpoint=0;
@@ -206,7 +263,7 @@ cameraButton.onclick=()=>{
 };
 const angle=document.querySelector('#angle'), height=document.querySelector('#height'), distance=document.querySelector('#distance');
 const soundButton=document.querySelector('#sound');
-let audio, motor, volume, exhaustFilter, soundEnabled=true;
+let audio, motor, volume, pulse, exhaustFilter, soundEnabled=true;
 async function startSound(){
   if(!soundEnabled || audio?.state==="running") return;
   const Audio=window.AudioContext||window.webkitAudioContext;
@@ -214,6 +271,15 @@ async function startSound(){
   if(!audio){
     audio=new Audio();
     motor=audio.createOscillator();
+    motor.frequency.value=350;
+    pulse=audio.createOscillator();
+    pulse.frequency.value=30;
+    const envelope=audio.createGain();
+    envelope.gain.value=.75;
+    const depth=audio.createGain();
+    depth.gain.value=.24;
+    pulse.connect(depth).connect(envelope.gain);
+    pulse.start();
     // Four-cylinder, four-stroke exhaust pulses twice per crank revolution.
     const harmonics=new Float32Array([0,.85,1,.66,.35,.14,.06]);
     motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics));
@@ -222,7 +288,10 @@ async function startSound(){
     exhaustFilter.Q.value=.55;
     volume=audio.createGain();
     volume.gain.value=0;
-    motor.connect(exhaustFilter).connect(volume).connect(audio.destination);
+    const bassCut=audio.createBiquadFilter();
+    bassCut.type='highpass';
+    bassCut.frequency.value=300;
+    motor.connect(envelope).connect(bassCut).connect(exhaustFilter).connect(volume).connect(audio.destination);
     motor.start();
   }
   try { await audio.resume(); } catch { /* Retry on the next user gesture. */ }
@@ -230,8 +299,8 @@ async function startSound(){
 for(const event of ['pointerdown','pointerup','keydown','click']){
   window.addEventListener(event,e=>{if(e.target!==soundButton) startSound();},{passive:true});
 }
-soundButton.onclick=()=>{
-  soundEnabled=!soundEnabled;
+function setSound(enabled){
+  soundEnabled=enabled;
   if(soundEnabled) startSound();
   else if(volume){
     const now=audio.currentTime;
@@ -242,6 +311,11 @@ soundButton.onclick=()=>{
   }
   soundButton.textContent=soundEnabled?'Sound on':'Sound off';
   soundButton.setAttribute('aria-pressed',String(soundEnabled));
+}
+soundButton.onclick=()=>setSound(!soundEnabled);
+document.querySelector('#reset-settings').onclick=()=>{
+  for(const slider of [angle,height,distance]) slider.value=slider.defaultValue;
+  if(!soundButton.disabled) setSound(true);
 };
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
@@ -331,6 +405,7 @@ function trackHeight(x,z){
 let verticalSpeed=0;
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(.05,clock.getDelta());
+  advanceTraffic(dt);
   const throttle=active('ArrowUp')-active('ArrowDown');
   speed=T.MathUtils.damp(speed,throttle*(throttle>0?15:7)*(battery>0?1:.25),throttle?1.4:2.4,dt);
   const steering=active('ArrowLeft')-active('ArrowRight');
@@ -375,10 +450,11 @@ renderer.setAnimationLoop(()=>{
     const load=Math.abs(throttle);
     const rpm=900+2100*revs+360*load;
     const idleFlutter=(1-revs)*.55*Math.sin(audio.currentTime*8);
-    motor.frequency.setTargetAtTime(rpm/30+idleFlutter,audio.currentTime,.18);
-    exhaustFilter.frequency.setTargetAtTime(210+170*revs,audio.currentTime,.2);
+    pulse.frequency.setTargetAtTime(rpm/30+idleFlutter,audio.currentTime,.18);
+    motor.frequency.setTargetAtTime(350+210*revs+24*load,audio.currentTime,.18);
+    exhaustFilter.frequency.setTargetAtTime(1200+350*revs,audio.currentTime,.2);
     if(soundEnabled && !document.hidden){
-      volume.gain.setTargetAtTime(.022+.036*revs+.008*load,audio.currentTime,.12);
+      volume.gain.setTargetAtTime(.085+.14*revs+.035*load,audio.currentTime,.12);
     }
   }
   const orbit=T.MathUtils.degToRad(angle.valueAsNumber);
@@ -411,4 +487,21 @@ renderer.setAnimationLoop(()=>{
   navigation.textContent=direction+' Gate '+(checkpoint+1)+' / '+route.length+' · '+Math.round(Math.hypot(dx,dz))+' m';
   status.value=Math.round(roadSpeed*3.6)+' km/h  ·  Battery '+Math.ceil(battery)+'%'+(charging ? (battery<100?' · Charging':' · Fully charged') : '');
   renderer.render(scene,camera);
+});
+
+// Touchscreens grant fullscreen activation on release. Respect a manual exit.
+let fullscreenOffered=false;
+const fullscreenButton=document.querySelector('.game-fullscreen-toggle');
+fullscreenButton.addEventListener('click',()=>{fullscreenOffered=true;});
+function enterDrivingView(){
+  if(!fullscreenOffered && !document.fullscreenElement){
+    fullscreenOffered=true;
+    fullscreenButton.click();
+  }
+}
+document.querySelector('footer').addEventListener('pointerup',event=>{
+  if(event.target.closest('[data-key]')) enterDrivingView();
+});
+window.addEventListener('keydown',event=>{
+  if(event.key.startsWith('Arrow') && event.target.tagName!=='INPUT') enterDrivingView();
 });
