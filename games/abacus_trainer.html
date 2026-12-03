@@ -24,6 +24,8 @@
 }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--paper); color:var(--ink); font:1rem/1.5 system-ui,sans-serif; }
+html:fullscreen { overflow:hidden; }
+html:fullscreen body { height:100vh; height:100dvh; overflow-y:auto; }
 button { font:inherit; cursor:pointer; }
 button:focus-visible { outline:3px solid #f6a720; outline-offset:3px; }
 header { border-bottom:1px solid var(--line); background:white; }

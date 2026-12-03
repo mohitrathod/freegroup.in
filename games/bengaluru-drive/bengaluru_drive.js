@@ -5,22 +5,28 @@ const host = $('#scene');
 const scoreEl = $('#score');
 const speedEl = $('#speed');
 const distanceEl = $('#distance');
-const mapStatusDistanceEl = $('#map-status-distance');
 const lamp = $('#lamp');
 const signalEl = $('#signal');
 const toast = $('#toast');
 const overlay = $('#overlay');
+const roadLabelEl = $('#road-label');
+const turnHintEl = $('#turn-hint');
+const turnFlashEl = $('#turn-flash');
 const totalDistance = 1200;
 const speedLimit = 16.67;
 const signalGreenSeconds = 5;
 const signalYellowSeconds = 3;
 const signalRedSeconds = 5;
 const signalCycleSeconds = signalGreenSeconds + signalYellowSeconds + signalRedSeconds;
+const leftRoads = ['Brigade Road', 'Residency Road', 'Lalbagh Road', 'Church Street'];
+const rightRoads = ['Commercial Street', 'Richmond Road', 'Infantry Road', 'St. Marks Road'];
 const keys = new Set();
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#a8d5dc');
 scene.fog = new THREE.Fog('#a8d5dc', 95, 390);
+const world = new THREE.Group();
+scene.add(world);
 
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 450);
 camera.position.set(0, 5.7, 11.5);
@@ -93,21 +99,21 @@ function makeTextPlate(text, color = '#f5f3e8') {
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(180, 620), materials.grass);
 ground.rotation.x = -Math.PI / 2;
 ground.position.set(0, -0.2, -260);
-scene.add(ground);
+world.add(ground);
 
 const road = new THREE.Mesh(new THREE.PlaneGeometry(13, 620), materials.asphalt);
 road.rotation.x = -Math.PI / 2;
 road.position.set(0, -0.11, -260);
-scene.add(road);
+world.add(road);
 
 for (const side of [-1, 1]) {
   const walk = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 620), materials.curb);
   walk.rotation.x = -Math.PI / 2;
   walk.position.set(side * 7.55, -0.06, -260);
-  scene.add(walk);
+  world.add(walk);
   const edge = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.03, 620), materials.line);
   edge.position.set(side * 6.48, -0.03, -260);
-  scene.add(edge);
+  world.add(edge);
 }
 
 const roadDashes = [];
@@ -115,7 +121,7 @@ for (const x of [-2.16, 2.16]) {
   for (let i = 0; i < 30; i++) {
     const dash = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.03, 8.5), materials.line);
     dash.position.set(x, -0.015, 10 - i * 17);
-    scene.add(dash);
+    world.add(dash);
     roadDashes.push(dash);
   }
 }
@@ -124,15 +130,23 @@ const crosswalk = new THREE.Group();
 for (let i = 0; i < 13; i++) {
   box(crosswalk, [0.42, 0.028, 3.2], [-5.6 + i * 0.93, 0, 0], materials.line);
 }
-scene.add(crosswalk);
+world.add(crosswalk);
 
 // Compact, low detail city blocks repeat along both sides of the road.
 const shopColors = ['#d6a574', '#c77f68', '#e3c483', '#c8c4a3', '#b8c7a2', '#d9c5a7'];
-const shopNames = ['DARSHINI', 'UDUPI CAFE', 'BAKERY', 'BENGALURU', 'TEA & TIFFIN', 'AUTO WORKS'];
-const shopTextures = shopNames.map((name, i) => makeSignTexture(name, i % 2 ? '#f1d68e' : '#e9c17c'));
-const shopSignMaterials = shopTextures.map((map) => new THREE.MeshBasicMaterial({ map, side: THREE.DoubleSide }));
+const buildingNames = [
+  'VIDHANA SOUDHA', 'UB CITY', 'CUBBON PARK', 'MG ROAD', 'BRIGADE ROAD', 'COMMERCIAL ST',
+  'ISKCON TEMPLE', 'LALBAGH', 'CHINNASWAMY', 'KORAMANGALA', 'INDIRANAGAR', 'JAYANAGAR',
+  'DARSHINI', 'UDUPI CAFE', 'TEA & TIFFIN', 'BAKERY', 'AUTO WORKS', 'SILK HOUSE',
+  'BOOK STALL', 'FLOWER MARKET'
+];
+const signColors = ['#f1d68e', '#e9c17c', '#f4dfa0', '#efd08a'];
+const signMaterials = buildingNames.map((name, i) => new THREE.MeshBasicMaterial({
+  map: makeSignTexture(name, signColors[i % signColors.length]),
+  side: THREE.DoubleSide
+}));
 
-function addBuilding(parent, side, index) {
+function addBuilding(parent, side, index, nameIndex) {
   const width = 5.8 + (index % 3) * 1.15;
   const height = 4.4 + (index % 4) * 1.4;
   const depth = 8 + (index % 2) * 2;
@@ -142,10 +156,18 @@ function addBuilding(parent, side, index) {
   box(parent, [width, height, depth], [x, height / 2 - 0.12, z], color);
   box(parent, [width + 0.28, 0.24, depth + 0.25], [x, height - 0.08, z], new THREE.MeshStandardMaterial({ color: '#725c48', roughness: 1 }));
   const frontX = x - side * (width / 2 + 0.035);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.75, 0.72), shopSignMaterials[index % shopSignMaterials.length]);
-  sign.position.set(frontX, height - 1.05, z + depth * 0.22);
+  const signMaterial = signMaterials[nameIndex % signMaterials.length];
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.88, 1.0), signMaterial);
+  sign.position.set(frontX, Math.min(height - 0.9, 3.4), z + depth * 0.22);
   sign.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
   parent.add(sign);
+  if (height > 6.4) {
+    box(parent, [0.18, 1.55, width * 0.92], [frontX + side * 0.02, height + 0.7, z + depth * 0.22], new THREE.MeshStandardMaterial({ color: '#203a30', roughness: 0.8 }));
+    const roofSign = new THREE.Mesh(new THREE.PlaneGeometry(width * 0.98, 1.2), signMaterial);
+    roofSign.position.set(frontX - side * 0.09, height + 0.75, z + depth * 0.22);
+    roofSign.rotation.y = sign.rotation.y;
+    parent.add(roofSign);
+  }
   for (let row = 0; row < Math.max(1, Math.floor((height - 2) / 1.6)); row++) {
     const win = box(parent, [0.12, 0.72, 1.15], [frontX, 1.55 + row * 1.55, z - 1.5 + (row % 2) * 3], materials.window);
     win.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -166,11 +188,14 @@ const cityBlocks = [];
 for (let block = 0; block < 13; block++) {
   const group = new THREE.Group();
   group.position.z = -20 - block * 42;
-  addBuilding(group, -1, block);
-  addBuilding(group, 1, block + 2);
+  const leftName = (block * 2) % buildingNames.length;
+  addBuilding(group, -1, block, leftName);
+  addBuilding(group, 1, block + 2, (block * 2 + 1) % buildingNames.length);
   addTree(group, -8.7, -13, 0.9 + (block % 3) * 0.08);
   addTree(group, 8.7, -30, 1.05);
-  scene.add(group);
+  group.userData.label = buildingNames[leftName];
+  group.userData.announced = false;
+  world.add(group);
   cityBlocks.push(group);
 }
 
@@ -259,7 +284,7 @@ cockpit.add(dashDisplay);
 let lastDashSpeed = -1;
 let lastDashBrake = null;
 function updateDashboard(brakeOn) {
-  const displayedSpeed = Math.round(speed * 3.6);
+  const displayedSpeed = Math.round(Math.abs(speed) * 3.6);
   if (displayedSpeed === lastDashSpeed && brakeOn === lastDashBrake) return;
   lastDashSpeed = displayedSpeed;
   lastDashBrake = brakeOn;
@@ -359,12 +384,17 @@ function updateEngineSound() {
   engineOscillator.frequency.setTargetAtTime(42 + speed * 2.5, audioContext.currentTime, 0.08);
   engineGain.gain.setTargetAtTime(soundEnabled && accelerating && speed > 0.3 ? 0.026 + speed * 0.0007 : 0.003, audioContext.currentTime, 0.12);
 }
-$('#sound-toggle').addEventListener('click', () => {
+function toggleSound() {
   soundEnabled = !soundEnabled;
   $('#sound-toggle').textContent = soundEnabled ? 'Sound: on' : 'Sound: off';
   $('#sound-toggle').setAttribute('aria-pressed', String(soundEnabled));
   if (audioContext && masterGain) masterGain.gain.setTargetAtTime(soundEnabled ? 0.75 : 0, audioContext.currentTime, 0.04);
-});
+}
+function horn() {
+  cueTone(420, 0, 0.22, 'square', 0.12);
+  cueTone(560, 0.02, 0.24, 'square', 0.1);
+}
+$('#sound-toggle').addEventListener('click', toggleSound);
 
 const trafficColors = ['#e9b649', '#52829c', '#dce2dc', '#bc6758', '#71936c', '#d0d4d0'];
 const traffic = [];
@@ -374,7 +404,7 @@ function addTrafficCar() {
   const car = buildCar(trafficColors[Math.floor(Math.random() * trafficColors.length)]);
   car.scale.setScalar(0.88);
   car.position.set(laneIndex * 4.15, 0, -105 - Math.random() * 42);
-  scene.add(car);
+  world.add(car);
   traffic.push({ mesh: car, lane: laneIndex, speed: 8 + Math.random() * 5 });
 }
 
@@ -390,7 +420,7 @@ for (const z of [-4.15, 4.15]) {
 for (let x = -22; x <= 22; x += 8) {
   box(intersectionRoad, [4.1, 0.025, 0.1], [x, -0.04, 0], materials.line);
 }
-scene.add(intersectionRoad);
+world.add(intersectionRoad);
 
 const signalGroup = new THREE.Group();
   const poleMat = new THREE.MeshStandardMaterial({ color: '#66746d', roughness: 0.85 });
@@ -425,7 +455,7 @@ redGlow.position.set(0, 5.9, 1.5);
 amberGlow.position.set(0, 5.15, 1.5);
 greenGlow.position.set(0, 4.15, 1.5);
 signalGroup.add(redGlow, amberGlow, greenGlow);
-scene.add(signalGroup, crosswalk);
+world.add(signalGroup, crosswalk);
 
 let active = false;
 let last = 0;
@@ -447,157 +477,11 @@ let speeding = false;
 let warnedLight = false;
 let violations = 0;
 let steering = 0;
-let liveMap = null;
-let mapVisible = false;
-let maplibregl = null;
-let driverMarker = null;
-let progressSource = null;
-let lastMapDataDistance = -1;
-let lastMapCenterDistance = -Infinity;
-let lastMapStatusMeters = -1;
-const cityRoute = [
-  [0, 77.606768, 12.975477],
-  [228, 77.608244, 12.975991],
-  [312, 77.608495, 12.976705],
-  [477, 77.607707, 12.977465],
-  [610, 77.606545, 12.977845],
-  [798, 77.604902, 12.97839],
-  [1019, 77.602968, 12.979019],
-  [1058, 77.602623, 12.979131],
-  [1216, 77.602201, 12.977906],
-];
-
-function routePosition(meters) {
-  for (let i = 1; i < cityRoute.length; i++) {
-    const a = cityRoute[i - 1], b = cityRoute[i];
-    if (meters <= b[0]) {
-      const t = THREE.MathUtils.clamp((meters - a[0]) / (b[0] - a[0]), 0, 1);
-      return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    }
-  }
-  const end = cityRoute.at(-1);
-  return [end[1], end[2]];
-}
-
-function routeHeading(meters) {
-  const here = routePosition(meters);
-  const ahead = routePosition(Math.min(totalDistance, meters + 12));
-  const lat1 = here[1] * Math.PI / 180, lat2 = ahead[1] * Math.PI / 180;
-  const deltaLongitude = (ahead[0] - here[0]) * Math.PI / 180;
-  return Math.atan2(Math.sin(deltaLongitude) * Math.cos(lat2),
-    Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLongitude)) * 180 / Math.PI;
-}
-
-function routeProgressCoordinates(meters) {
-  const coords = cityRoute.filter((point) => point[0] < meters).map((point) => [point[1], point[2]]);
-  coords.push(routePosition(meters));
-  return coords.length > 1 ? coords : [routePosition(0), routePosition(meters + 0.01)];
-}
-
-function updateLiveMap() {
-  const drivenMeters = Math.floor(distance / 10) * 10;
-  if (mapStatusDistanceEl && drivenMeters !== lastMapStatusMeters) {
-    mapStatusDistanceEl.textContent = `${drivenMeters} m`;
-    lastMapStatusMeters = drivenMeters;
-  }
-  if (!liveMap || !driverMarker) return;
-  const position = routePosition(distance);
-  driverMarker.setLngLat(position);
-  if (progressSource && Math.abs(distance - lastMapDataDistance) >= 3) {
-    progressSource.setData({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: routeProgressCoordinates(distance) } });
-    lastMapDataDistance = distance;
-  }
-  if (mapVisible && Math.abs(distance - lastMapCenterDistance) >= 2.5) {
-    liveMap.easeTo({
-      center: position,
-      offset: [0, Math.min(100, liveMap.getCanvasContainer().clientHeight * 0.15)],
-      bearing: routeHeading(distance),
-      zoom: 16.7,
-      pitch: 58,
-      duration: 180,
-      essential: true,
-    });
-    lastMapCenterDistance = distance;
-  }
-}
-
-async function showLiveMap() {
-  mapVisible = true;
-  host.style.visibility = 'hidden';
-  $('#map-preview').style.display = 'block';
-  overlay.style.display = 'none';
-  $('#map-toggle').textContent = 'Back to drive';
-  $('#map-toggle').setAttribute('aria-pressed', 'true');
-  if (!maplibregl) {
-    $('#map-toggle').disabled = true;
-    try {
-      maplibregl = await import('https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.mjs');
-    } catch {
-      showDriveScene();
-      announce('Map preview could not load. Check your internet connection.');
-      $('#map-toggle').disabled = false;
-      return;
-    }
-    $('#map-toggle').disabled = false;
-    if (!mapVisible) return;
-  }
-  if (!liveMap) {
-    liveMap = new maplibregl.Map({
-      container: 'map-preview',
-      style: 'https://tiles.openfreemap.org/styles/liberty',
-      center: routePosition(distance),
-      zoom: 16.3,
-      pitch: 63,
-      bearing: routeHeading(distance),
-      maxPitch: 82,
-      attributionControl: true,
-      cooperativeGestures: true,
-    });
-    liveMap.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-left');
-    liveMap.addControl(new maplibregl.ScaleControl({ maxWidth: 110, unit: 'metric' }), 'bottom-left');
-    liveMap.on('load', () => {
-      liveMap.resize();
-      const labelLayer = liveMap.getStyle().layers.find((layer) => layer.type === 'symbol' && layer.layout?.['text-field']);
-      const routeFeature = { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: cityRoute.map((point) => [point[1], point[2]]) } };
-      liveMap.addSource('bengaluru-drive-route', { type: 'geojson', data: routeFeature });
-      liveMap.addLayer({ id: 'bengaluru-drive-route-line', type: 'line', source: 'bengaluru-drive-route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#d7505a', 'line-width': 5, 'line-opacity': 0.92 } }, labelLayer?.id);
-      liveMap.addSource('bengaluru-drive-progress', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: routeProgressCoordinates(distance) } } });
-      progressSource = liveMap.getSource('bengaluru-drive-progress');
-      liveMap.addLayer({ id: 'bengaluru-drive-progress-line', type: 'line', source: 'bengaluru-drive-progress', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#087a57', 'line-width': 8, 'line-opacity': 1 } }, labelLayer?.id);
-      const marker = document.createElement('div');
-      marker.className = 'map-driver-marker';
-      marker.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11 6.2 7.6A2 2 0 0 1 8.1 6h7.8a2 2 0 0 1 1.9 1.6L19 11c.7.2 1.2.9 1.2 1.6v3.1a1.2 1.2 0 0 1-1.2 1.2h-.7a2 2 0 0 1-3.8 0h-5a2 2 0 0 1-3.8 0H5a1.2 1.2 0 0 1-1.2-1.2v-3.1c0-.7.5-1.4 1.2-1.6Zm2.2-.2h9.6l-.9-2.5H8.1l-.9 2.5Zm-.9 2.1a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Zm11.4 0a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z"/></svg>';
-      marker.setAttribute('aria-label', 'Live Brezza position');
-      marker.style.cssText = 'font-size:28px;line-height:1;filter:drop-shadow(0 2px 3px #16231c99);';
-      driverMarker = new maplibregl.Marker({ element: marker, anchor: 'bottom' })
-        .setLngLat(routePosition(distance))
-        .setPopup(new maplibregl.Popup({ offset: 26 }).setText('Brezza • Live position'))
-        .addTo(liveMap);
-      updateLiveMap();
-    });
-  }
-  requestAnimationFrame(() => liveMap.resize());
-}
-
-function showDriveScene() {
-  mapVisible = false;
-  $('#map-preview').style.display = 'none';
-  host.style.display = 'block';
-  host.style.visibility = 'visible';
-  overlay.style.display = active ? 'none' : 'grid';
-  $('#map-toggle').textContent = 'Live 3D map';
-  $('#map-toggle').setAttribute('aria-pressed', 'false');
-  resize();
-}
-
-$('#map-toggle').addEventListener('click', () => {
-  if (mapVisible) showDriveScene();
-  else {
-    if (!active) start();
-    showLiveMap();
-  }
-});
-
+let heading = 0;
+let roadName = 'MG Road';
+let pendingTurn = 0;
+let turn = null;
+let areaCooldown = 0;
 function announce(message) {
   toast.textContent = message;
   toast.classList.add('show');
@@ -615,7 +499,7 @@ function currentSignalPhase() {
 function updateHud() {
   scoreEl.textContent = score;
   scoreEl.classList.toggle('negative', score < 0);
-  speedEl.textContent = Math.round(speed * 3.6);
+  speedEl.textContent = Math.round(Math.abs(speed) * 3.6);
   distanceEl.textContent = Math.max(0, (totalDistance - distance) / 1000).toFixed(2);
   const phase = currentSignalPhase();
   const isGreen = phase === 'green';
@@ -645,6 +529,41 @@ function resize() {
 }
 new ResizeObserver(resize).observe(host);
 
+function applyWorldRotation(pivotX, pivotZ, angle) {
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  world.rotation.y = angle;
+  world.position.set(pivotX - (pivotX * c + pivotZ * s), 0, pivotZ - (-pivotX * s + pivotZ * c));
+}
+
+function startTurn(direction) {
+  turn = { direction, time: 0, duration: 0.8, pivotX: playerX, pivotZ: 0 };
+  pendingTurn = 0;
+  turnHintEl.classList.remove('show');
+  cueTone(direction < 0 ? 420 : 520, 0, 0.1, 'triangle', 0.16);
+  cueTone(direction < 0 ? 640 : 740, 0.09, 0.13, 'triangle', 0.14);
+}
+
+function finishTurn() {
+  const direction = turn.direction;
+  const name = direction < 0 ? leftRoads[heading % leftRoads.length] : rightRoads[heading % rightRoads.length];
+  heading = (heading + (direction < 0 ? 3 : 1)) % 4;
+  roadName = name;
+  roadLabelEl.textContent = roadName;
+  score += 20;
+  announce(`Turned ${direction < 0 ? 'left' : 'right'} onto ${roadName} +20`);
+  cueGreen();
+  world.rotation.y = 0;
+  world.position.set(0, 0, 0);
+  turnFlashEl.style.opacity = '0';
+  turn = null;
+  pendingTurn = 0;
+  nextLight += 190 + Math.random() * 70;
+  warnedLight = false;
+  spawnAt = Math.max(spawnAt, distance + 45);
+  targetX = 0;
+}
+
 function reset() {
   active = true;
   elapsed = distance = speed = score = playerX = targetX = signalTime = 0;
@@ -653,21 +572,34 @@ function reset() {
   safeSeconds = speedingSeconds = violations = 0;
   speeding = warnedLight = false;
   steering = 0;
+  heading = 0;
+  roadName = 'MG Road';
+  pendingTurn = 0;
+  turn = null;
+  areaCooldown = 0;
+  roadLabelEl.textContent = roadName;
+  turnHintEl.classList.remove('show');
+  turnFlashEl.style.opacity = '0';
+  world.rotation.y = 0;
+  world.position.set(0, 0, 0);
   lastDashSpeed = -1;
   lastDashBrake = null;
-  for (const car of traffic) scene.remove(car.mesh);
+  for (const car of traffic) world.remove(car.mesh);
   traffic.length = 0;
-  cityBlocks.forEach((block, i) => { block.position.z = -20 - i * 42; });
+  cityBlocks.forEach((block, i) => {
+    block.position.z = -20 - i * 42;
+    block.userData.announced = false;
+  });
   renderer.render(scene, camera);
 }
 
 function start() {
-  if (mapVisible) showDriveScene();
   initAudio();
   reset();
   last = performance.now();
   overlay.style.display = 'none';
   document.body.classList.add('started');
+  window.GameController?.show();
   if (innerWidth < 650) {
     const fullscreen = document.documentElement.requestFullscreen?.();
     fullscreen?.then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
@@ -679,6 +611,7 @@ function stopDrive(won) {
   active = false;
   if (audioContext && engineGain) engineGain.gain.setTargetAtTime(0.003, audioContext.currentTime, 0.08);
   overlay.style.display = 'grid';
+  window.GameController?.hide();
   $('#panel-title').textContent = won ? 'Destination reached!' : 'Drive complete';
   $('#panel-copy').textContent = won
     ? `You followed the rules and reached your destination with ${score} points. Bengaluru roads are safer with you!`
@@ -711,11 +644,6 @@ function loop(now) {
   player.position.x = playerX;
   player.rotation.z = THREE.MathUtils.clamp((targetX - playerX) * -0.045, -0.08, 0.08);
 
-  const brake = braking || keys.has('ArrowDown') || keys.has('s') || keys.has('S');
-  const gas = accelerating || keys.has('ArrowUp') || keys.has('w') || keys.has('W');
-  const desiredSpeed = brake ? 0 : gas ? 19.4 : 0;
-  speed += Math.sign(desiredSpeed - speed) * Math.min(Math.abs(desiredSpeed - speed), (brake ? 12 : gas ? 3.5 : 1.2) * dt);
-
   const remaining = nextLight - distance;
   const phase = currentSignalPhase();
   const green = phase === 'green';
@@ -724,25 +652,53 @@ function loop(now) {
     cueWarning();
     warnedLight = true;
   }
-  let moved = speed * dt;
-  if (!green && remaining < 2.2 && remaining >= 0 && speed < 1.5) {
+
+  if (!turn && remaining < 30 && remaining > 0) {
+    const leftName = leftRoads[heading % leftRoads.length];
+    const rightName = rightRoads[heading % rightRoads.length];
+    turnHintEl.textContent = green ? `◀ ${leftName}    ${rightName} ▶` : 'Stop at the signal';
+    turnHintEl.classList.add('show');
+    if (green) {
+      if (moveLeft) pendingTurn = -1;
+      else if (moveRight) pendingTurn = 1;
+    }
+  } else if (!turn) {
+    turnHintEl.classList.remove('show');
+    pendingTurn = 0;
+  }
+
+  const brake = braking || keys.has('ArrowDown') || keys.has('s') || keys.has('S');
+  const gas = accelerating || keys.has('ArrowUp') || keys.has('w') || keys.has('W');
+  const desiredSpeed = brake ? (speed > 0.2 ? 0 : -4) : gas ? 19.4 : 0;
+  const changeRate = brake ? (speed > 0.2 ? 12 : 4) : gas ? 3.5 : 1.2;
+  speed += Math.sign(desiredSpeed - speed) * Math.min(Math.abs(desiredSpeed - speed), changeRate * dt);
+
+  let moved = turn ? 0 : speed * dt;
+  if (!green && remaining < 2.2 && remaining >= 0 && speed >= 0 && speed < 1.5) {
     speed = 0;
     moved = 0;
   }
-  distance += moved;
-  updateLiveMap();
+  distance = Math.max(0, distance + moved);
+  if (distance === 0 && speed < 0) speed = 0;
 
-  if (distance >= nextLight) {
+  if (!turn && distance >= nextLight) {
     if (!green) {
       penalty(45, phase === 'yellow' ? 'Yellow light violation' : 'Red light violation');
       speed = 0;
+      nextLight += 190 + Math.random() * 70;
+      warnedLight = false;
     } else {
-      score += 30;
-      announce('Green light cleared +30 points');
-      cueGreen();
+      const direction = moveLeft ? -1 : moveRight ? 1 : pendingTurn;
+      if (direction) {
+        startTurn(direction);
+      } else {
+        score += 30;
+        announce('Green light cleared +30 points');
+        cueGreen();
+        nextLight += 190 + Math.random() * 70;
+        warnedLight = false;
+      }
     }
-    nextLight += 190 + Math.random() * 70;
-    warnedLight = false;
   }
 
   if (speed > speedLimit) {
@@ -775,8 +731,19 @@ function loop(now) {
   }
   for (const block of cityBlocks) {
     block.position.z += moved;
-    if (block.position.z > 38) block.position.z -= 546;
+    if (block.position.z > 38) {
+      block.position.z -= 546;
+      block.userData.announced = false;
+    }
+    if (!block.userData.announced && block.position.z > -24) {
+      block.userData.announced = true;
+      if (areaCooldown <= 0) {
+        announce(`Now passing: ${block.userData.label}`);
+        areaCooldown = 6;
+      }
+    }
   }
+  areaCooldown = Math.max(0, areaCooldown - dt);
   crosswalk.position.z = -(nextLight - distance);
   signalGroup.position.z = -(nextLight - distance);
   intersectionRoad.position.z = -(nextLight - distance);
@@ -788,7 +755,7 @@ function loop(now) {
   for (const trafficCar of traffic) {
     trafficCar.mesh.position.z += (speed - trafficCar.speed) * dt;
     const gap = -trafficCar.mesh.position.z;
-    if (gap > -1 && gap < 3.4 && Math.abs(trafficCar.mesh.position.x - playerX) < 1.7) {
+    if (!turn && gap > -1 && gap < 3.4 && Math.abs(trafficCar.mesh.position.x - playerX) < 1.7) {
       penalty(65, 'Collision');
       speed = 0;
       trafficCar.mesh.position.z = -130;
@@ -797,9 +764,18 @@ function loop(now) {
   }
   for (let i = traffic.length - 1; i >= 0; i--) {
     if (traffic[i].mesh.position.z > 35) {
-      scene.remove(traffic[i].mesh);
+      world.remove(traffic[i].mesh);
       traffic.splice(i, 1);
     }
+  }
+
+  if (turn) {
+    turn.time += dt;
+    const progress = Math.min(1, turn.time / turn.duration);
+    const eased = progress < 0.5 ? 2 * progress * progress : 1 - Math.pow(-2 * progress + 2, 2) / 2;
+    applyWorldRotation(turn.pivotX, turn.pivotZ, turn.direction * (Math.PI / 2) * eased);
+    turnFlashEl.style.opacity = progress > 0.7 ? String(Math.min(0.85, (progress - 0.7) / 0.3)) : '0';
+    if (progress >= 1) finishTurn();
   }
 
   camera.position.x += (playerX + 0.43 - camera.position.x) * Math.min(1, dt * 7);
@@ -823,32 +799,30 @@ $('#start').addEventListener('click', start);
 document.addEventListener('keydown', (event) => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', ' '].includes(event.key)) event.preventDefault();
   keys.add(event.key);
-  if (event.key === 'ArrowLeft' || event.key === 'a') targetX = Math.max(-4.05, targetX - 1.3);
-  if (event.key === 'ArrowRight' || event.key === 'd') targetX = Math.min(4.05, targetX + 1.3);
 });
 document.addEventListener('keyup', (event) => keys.delete(event.key));
 
-function holdButton(selector, callback) {
-  const button = $(selector);
-  button.addEventListener('pointerdown', (event) => {
-    event.preventDefault();
-    button.classList.add('active');
-    button.setPointerCapture(event.pointerId);
-    callback(true);
-  });
-  const end = () => {
-    button.classList.remove('active');
-    callback(false);
+const controller = window.GameController;
+if (controller) {
+  const syncSteering = () => {
+    if (controller.state.left && !controller.state.right) steering = -1;
+    else if (controller.state.right && !controller.state.left) steering = 1;
+    else steering = 0;
   };
-  button.addEventListener('pointerup', end);
-  button.addEventListener('pointercancel', end);
-  button.addEventListener('lostpointercapture', end);
+  const syncPedals = () => {
+    accelerating = controller.state.up;
+    braking = controller.state.down;
+  };
+  controller.bind({
+    left: syncSteering,
+    right: syncSteering,
+    up: syncPedals,
+    down: syncPedals,
+    a: (pressed) => { if (pressed) horn(); },
+    b: (pressed) => { if (pressed) toggleSound(); }
+  });
+  controller.hide();
 }
-
-holdButton('#left', (pressed) => { steering = pressed ? -1 : 0; });
-holdButton('#right', (pressed) => { steering = pressed ? 1 : 0; });
-holdButton('#gas', (pressed) => { accelerating = pressed; });
-holdButton('#brake', (pressed) => { braking = pressed; });
 
 resize();
 updateHud();

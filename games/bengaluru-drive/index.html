@@ -16,17 +16,18 @@
     <meta name="twitter:title" content="Bengaluru Drive — Free City Driving Game | FreeGroup">
     <meta name="twitter:description" content="Take a 3D drive through Bengaluru in a free browser game. Steer an automatic Brezza, follow traffic signals, and score by driving safely.">
   <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.19.0/dist/maplibre-gl.css">
   <link rel="stylesheet" href="styles.css">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
 <link rel="stylesheet" href="../assets/fullscreen.css">
+<link rel="stylesheet" href="../assets/controller.css?v=3">
 <script src="../assets/fullscreen.js" defer></script>
+<script src="../assets/controller.js?v=2" defer></script>
 </head>
 <body>
   <main class="page">
-  <header class="topbar"><a data-hide-in-game-view class="home" href="../../">← FreeGroup</a><button class="game-fullscreen-toggle" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button><div class="top-actions"><span class="kicker" data-hide-in-game-view>City drive · Bengaluru</span><button class="sound-toggle" id="map-toggle" type="button" aria-pressed="false">Live 3D map</button><button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true">Sound: on</button></div></header>
+  <header class="topbar"><a data-hide-in-game-view class="home" href="../../">← FreeGroup</a><button class="game-fullscreen-toggle" type="button" aria-label="Enter fullscreen" title="Enter fullscreen">⛶</button><div class="top-actions"><span class="kicker" data-hide-in-game-view>City drive · Bengaluru</span><button class="sound-toggle" id="sound-toggle" type="button" aria-pressed="true">Sound: on</button></div></header>
     <h1>Bengaluru Drive</h1>
     <p class="sub" data-hide-in-game-view>Take your automatic Brezza across town. Safe driving gets you there.</p>
     <section class="hud" aria-label="Drive status">
@@ -37,16 +38,17 @@
     </section>
     <div class="game-wrap">
       <div id="scene" aria-label="Three-dimensional Bengaluru road driving game"></div>
-      <div id="map-preview" aria-label="Interactive 3D map of Bengaluru"><div class="map-status" aria-live="polite"><i></i>LIVE · <span id="map-status-distance">0 m</span> DRIVEN</div></div>
       <div id="toast" class="toast" role="status" aria-live="polite"></div>
-      <div id="overlay" class="overlay"><div class="panel"><h2 id="panel-title">Ready for Bengaluru?</h2><p id="panel-copy">Drive from the Brezza cockpit. Watch the dashboard, obey red lights, keep under 60 km/h, and avoid collisions. Safe driving earns points; mistakes subtract points, even below zero.</p><p><b>Automatic Suzuki Brezza</b><br>← → / A D steer · ↑ / W accelerate · ↓ / S brake</p><button class="primary" id="start">Start drive</button></div></div>
+      <div id="road-label" class="road-label" aria-live="polite">MG Road</div>
+      <div id="turn-hint" class="turn-hint" aria-live="polite"></div>
+      <div id="turn-flash" class="turn-flash" aria-hidden="true"></div>
+      <div id="overlay" class="overlay"><div class="panel"><h2 id="panel-title">Ready for Bengaluru?</h2><p id="panel-copy">Drive from the Brezza cockpit. Watch the dashboard, obey red lights, keep under 60 km/h, take the left or right turn at each junction, and avoid collisions. Safe driving earns points; mistakes subtract points, even below zero.</p><p><b>Automatic Suzuki Brezza</b><br>← → / A D steer · ↑ / W accelerate · ↓ / S brake</p><button class="primary" id="start">Start drive</button></div></div>
     </div>
-    <div class="controls">
-      <div class="help">Laptop: ↑ / W accelerate · ↓ / S brake · ← → steer<br>Mobile: hold the on-screen pedals and steering</div>
-      <div class="touch-controls" aria-label="Touch driving controls"><button class="touch" id="left" aria-label="Steer left">←</button><button class="touch gas" id="gas">GAS</button><button class="touch brake" id="brake">BRAKE</button><button class="touch" id="right" aria-label="Steer right">→</button></div>
+    <div class="controls help-row">
+      <div class="help">Laptop: ↑ / W accelerate · ↓ / S brake · ← → steer<br>Mobile: use the on-screen controller — ◀ ▶ steer, ▲ accelerate, ▼ brake/reverse, A horn, B sound. Hold ◀ or ▶ near a junction to turn.</div>
     </div>
   </main>
   <div class="mobile-rotate" aria-live="polite"><div class="rotate-card"><div class="rotate-icon">↻</div><h2>Turn your phone sideways</h2><p>Bengaluru Drive is best played in landscape. Rotate your phone to continue.</p></div></div>
-  <script type="module" src="bengaluru_drive.js?v=10"></script>
+  <script type="module" src="bengaluru_drive.js?v=12"></script>
 </body>
 </html>

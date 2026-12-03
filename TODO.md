@@ -1,8 +1,8 @@
 # TODO
 
-## Pocket Rally: drivable Hot Wheels-style vertical loop
+## Completed — Pocket Rally vertical loop
 
-Add a vertical "looper" track to the Pocket Rally 3D game that the car can actually drive around, placed a little away from the existing roads. A previous attempt was removed because the physics felt wrong. Re-implement carefully.
+Implemented on the grass at (12, 24). Headless Chromium checks covered a coasting lap, a powered lap, and low-speed detachment. The original design notes follow.
 
 ### Relevant files
 - `games/pocket-rally/drive.js` — game logic, track height sampling, car physics, animation loop, camera.

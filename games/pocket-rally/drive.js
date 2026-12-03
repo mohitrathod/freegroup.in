@@ -302,7 +302,9 @@ function releaseControls(){
 }
 window.addEventListener('blur',releaseControls);
 window.addEventListener('pagehide',releaseControls);
-const active=key=>Number(pendingTaps.has(key)||pressed.has(key)||[...pointers.values()].includes(key));
+const controller=window.GameController;
+const controllerKey={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'};
+const active=key=>Number(pendingTaps.has(key)||pressed.has(key)||[...pointers.values()].includes(key)||(controller&&controller.state[controllerKey[key]]));
 onresize=()=>{
   renderer.setSize(innerWidth,innerHeight);
   camera.aspect=innerWidth/innerHeight;
@@ -416,6 +418,25 @@ function setSound(enabled){
   soundButton.setAttribute('aria-pressed',String(soundEnabled));
 }
 soundButton.onclick=()=>setSound(!soundEnabled);
+function horn(){
+  if(!audio||audio.state!=='running') return;
+  const now=audio.currentTime;
+  const oscillator=audio.createOscillator(),gain=audio.createGain();
+  oscillator.type='square';
+  oscillator.frequency.setValueAtTime(420,now);
+  gain.gain.setValueAtTime(.0001,now);
+  gain.gain.exponentialRampToValueAtTime(.12,now+.02);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+.24);
+  oscillator.connect(gain).connect(audio.destination);
+  oscillator.start(now);oscillator.stop(now+.26);
+}
+if(controller){
+  controller.on('down',()=>enterDrivingView());
+  controller.bind({
+    a:pressed=>{if(pressed){startSound();horn();}},
+    b:pressed=>{if(pressed)setSound(!soundEnabled);}
+  });
+}
 document.querySelector('#reset-settings').onclick=()=>{
   for(const slider of [angle,height,distance]) slider.value=slider.defaultValue;
   if(!soundButton.disabled) setSound(true);
@@ -506,18 +527,56 @@ function trackHeight(x,z){
   return ramp ? .11+rampHeight(ramp,z) : stuntHeight(x,z);
 }
 let verticalSpeed=0;
-renderer.setAnimationLoop(()=>{
-  const dt=Math.min(.05,clock.getDelta());
-  advanceTraffic(dt);
-  const throttle=active('ArrowUp')-active('ArrowDown');
-  speed=T.MathUtils.damp(speed,throttle*(throttle>0?15:7)*(fuel>0?1:.25),throttle?1.4:2.4,dt);
-  const steering=active('ArrowLeft')-active('ArrowRight');
-  if(dt>0) pendingTaps.clear();
-  for(const {axle,front} of coupeWheels){
-    if(front) axle.rotation.y=T.MathUtils.damp(axle.rotation.y,steering*.48,12,dt);
+const loop=new T.Group();
+loop.position.set(12,.06,24);
+scene.add(loop);
+const loopRadius=4.5;
+const surface=[];
+const rails=[[],[]];
+for(let i=0;i<=96;i++){
+  const angle=i*Math.PI/48;
+  const point=(radius,z)=>[radius*Math.sin(angle),loopRadius-radius*Math.cos(angle),z];
+  surface.push([point(loopRadius,-2.6),point(loopRadius,2.6)]);
+  for(const [side,z] of [-2.6,2.6].entries()){
+    rails[side].push([point(loopRadius-.12,z),point(loopRadius+.18,z)]);
   }
+}
+panels(surface,0xff680c,loop);
+for(const rail of rails) panels(rail,0xffad24,loop);
+for(const x of [-loopRadius,loopRadius]){
+  for(const z of [-2.65,2.65]) box(.22,loopRadius,.22,0x345c73,x,loopRadius/2,z,loop);
+}
+let loopAngle=null,loopCooldown=0;
+function poseOnLoop(){
+  car.position.x=loop.position.x+loopRadius*Math.sin(loopAngle);
+  car.position.y=loop.position.y+loopRadius*(1-Math.cos(loopAngle));
+  car.rotation.set(0,-Math.PI/2,loopAngle,'ZYX');
+  coupe.rotation.set(0,0,0);
+  verticalSpeed=0;
+}
+function driveLoop(dt,throttle){
+  const gravity=4;
+  speed=T.MathUtils.clamp(speed+(throttle*4*(fuel>0?1:.25)-gravity*Math.sin(loopAngle))*dt,-15,15);
+  const step=speed*dt;
+  loopAngle+=step/loopRadius;
+  const finished=loopAngle>=2*Math.PI || loopAngle<=0;
+  const beyond=finished?(loopAngle-(speed>0?2*Math.PI:0))*loopRadius:0;
+  if(finished) loopAngle=speed>0?2*Math.PI:0;
+  poseOnLoop();
+  const cosine=Math.cos(loopAngle);
+  if(finished || speed*speed < -gravity*loopRadius*cosine){
+    const horizontal=speed*cosine;
+    verticalSpeed=finished?.9:speed*Math.sin(loopAngle);
+    car.position.x+=beyond;
+    car.rotation.set(0,horizontal<0?Math.PI/2:-Math.PI/2,0,'ZYX');
+    speed=Math.abs(horizontal);
+    loopAngle=null;
+    loopCooldown=1;
+  }
+  return Math.abs(step);
+}
+function driveGround(dt,steering,startX,startZ){
   car.rotation.y+=steering*Math.tanh(speed/4)*2*dt;
-  const startX=car.position.x,startZ=car.position.z;
   car.translateZ(-speed*dt);
   car.position.x=T.MathUtils.clamp(car.position.x,-40,40);
   car.position.z=T.MathUtils.clamp(car.position.z,-43,43);
@@ -525,9 +584,6 @@ renderer.setAnimationLoop(()=>{
   const deck=trackHeight(car.position.x,car.position.z);
   const previousY=car.position.y;
   const travel=Math.hypot(car.position.x-startX,car.position.z-startZ);
-  const roadSpeed=dt>0 ? travel/dt : 0;
-  for(const {wheel} of coupeWheels) wheel.rotation.x-=Math.sign(speed)*travel/.46;
-  for(const {spinner,radius} of engineRotors) spinner.rotation.z+=(1.4+Math.abs(speed)*.16)/radius*dt;
   // Ramps rise by less than one metre per metre travelled. A taller
   // step is the side of an overhead deck, which the car can pass under.
   const ground=deck<=previousY+.055+travel ? deck : roadHeight;
@@ -549,6 +605,36 @@ renderer.setAnimationLoop(()=>{
   coupe.rotation.z=T.MathUtils.damp(coupe.rotation.z,bank,10,dt);
   const pitch=grounded?Math.atan2(slope,2):Math.atan2(verticalSpeed*Math.sign(speed),Math.max(5,Math.abs(speed)));
   coupe.rotation.x=T.MathUtils.damp(coupe.rotation.x,pitch,9,dt);
+  return travel;
+}
+const worldUp=new T.Vector3(0,1,0);
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(.05,clock.getDelta());
+  advanceTraffic(dt);
+  const throttle=active('ArrowUp')-active('ArrowDown');
+  if(loopAngle===null) speed=T.MathUtils.damp(speed,throttle*(throttle>0?15:7)*(fuel>0?1:.25),throttle?1.4:2.4,dt);
+  const steering=active('ArrowLeft')-active('ArrowRight');
+  if(dt>0) pendingTaps.clear();
+  for(const {axle,front} of coupeWheels){
+    if(front) axle.rotation.y=T.MathUtils.damp(axle.rotation.y,steering*.48,12,dt);
+  }
+  const startX=car.position.x,startZ=car.position.z,previousY=car.position.y;
+  loopCooldown=Math.max(0,loopCooldown-dt);
+  let travel;
+  if(loopAngle!==null){
+    travel=driveLoop(dt,throttle);
+  } else {
+    travel=driveGround(dt,steering,startX,startZ);
+    if(!loopCooldown && startX<=loop.position.x && car.position.x>loop.position.x &&
+        Math.abs(car.position.z-loop.position.z)<1.2 && car.position.y<.15 &&
+        -Math.sin(car.rotation.y)>.5 && speed>=8){
+      loopAngle=(car.position.x-loop.position.x)/loopRadius;
+      poseOnLoop();
+    }
+  }
+  const roadSpeed=dt>0 ? travel/dt : 0;
+  for(const {wheel} of coupeWheels) wheel.rotation.x-=Math.sign(speed)*travel/.46;
+  for(const {spinner,radius} of engineRotors) spinner.rotation.z+=(1.4+Math.abs(speed)*.16)/radius*dt;
   if(audio){
     const revs=Math.abs(speed)/15;
     const load=Math.abs(throttle);
@@ -562,9 +648,9 @@ renderer.setAnimationLoop(()=>{
     }
   }
   const orbit=T.MathUtils.degToRad(angle.valueAsNumber);
-  offset.set(Math.sin(orbit)*distance.valueAsNumber,height.valueAsNumber,Math.cos(orbit)*distance.valueAsNumber).applyQuaternion(car.quaternion).add(car.position);
+  offset.set(Math.sin(orbit)*distance.valueAsNumber,height.valueAsNumber,Math.cos(orbit)*distance.valueAsNumber).applyAxisAngle(worldUp,car.rotation.y).add(car.position);
   camera.position.copy(offset);
-  camera.lookAt(target.set(-Math.sin(orbit)*4.5,.8,-Math.cos(orbit)*4.5).applyQuaternion(car.quaternion).add(car.position));
+  camera.lookAt(target.set(-Math.sin(orbit)*4.5,.8,-Math.cos(orbit)*4.5).applyAxisAngle(worldUp,car.rotation.y).add(car.position));
   const refueling=Math.abs(speed)<.5 && Math.abs(car.position.x-fuelStation.position.x)<2.2 && Math.abs(car.position.z-fuelStation.position.z)<3.2;
   if(refueling && !wasRefueling && fuel<fuelCapacity) flashMission('Fueling…');
   wasRefueling=refueling;
@@ -620,9 +706,6 @@ function enterDrivingView(){
     fullscreenButton.click();
   }
 }
-document.querySelector('footer').addEventListener('pointerup',event=>{
-  if(event.target.closest('[data-key]')) enterDrivingView();
-});
 window.addEventListener('keydown',event=>{
   if(event.key.startsWith('Arrow') && event.target.tagName!=='INPUT') enterDrivingView();
 });
