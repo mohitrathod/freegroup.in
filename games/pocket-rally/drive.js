@@ -271,17 +271,17 @@ async function startSound(){
   if(!audio){
     audio=new Audio();
     motor=audio.createOscillator();
-    motor.frequency.value=350;
+    motor.frequency.value=550;
     pulse=audio.createOscillator();
     pulse.frequency.value=30;
     const envelope=audio.createGain();
     envelope.gain.value=.75;
     const depth=audio.createGain();
-    depth.gain.value=.24;
+    depth.gain.value=.16;
     pulse.connect(depth).connect(envelope.gain);
     pulse.start();
     // Four-cylinder, four-stroke exhaust pulses twice per crank revolution.
-    const harmonics=new Float32Array([0,.85,1,.66,.35,.14,.06]);
+    const harmonics=new Float32Array([0,.45,.9,.72,.4,.16,.07]);
     motor.setPeriodicWave(audio.createPeriodicWave(new Float32Array(harmonics.length),harmonics));
     exhaustFilter=audio.createBiquadFilter();
     exhaustFilter.type='lowpass';
@@ -290,7 +290,7 @@ async function startSound(){
     volume.gain.value=0;
     const bassCut=audio.createBiquadFilter();
     bassCut.type='highpass';
-    bassCut.frequency.value=300;
+    bassCut.frequency.value=760;
     motor.connect(envelope).connect(bassCut).connect(exhaustFilter).connect(volume).connect(audio.destination);
     motor.start();
   }
@@ -450,11 +450,11 @@ renderer.setAnimationLoop(()=>{
     const load=Math.abs(throttle);
     const rpm=900+2100*revs+360*load;
     const idleFlutter=(1-revs)*.55*Math.sin(audio.currentTime*8);
-    pulse.frequency.setTargetAtTime(rpm/30+idleFlutter,audio.currentTime,.18);
-    motor.frequency.setTargetAtTime(350+210*revs+24*load,audio.currentTime,.18);
-    exhaustFilter.frequency.setTargetAtTime(1200+350*revs,audio.currentTime,.2);
+    pulse.frequency.setTargetAtTime(rpm/24+idleFlutter,audio.currentTime,.18);
+    motor.frequency.setTargetAtTime(560+320*revs+30*load,audio.currentTime,.18);
+    exhaustFilter.frequency.setTargetAtTime(1300+380*revs,audio.currentTime,.2);
     if(soundEnabled && !document.hidden){
-      volume.gain.setTargetAtTime(.085+.14*revs+.035*load,audio.currentTime,.12);
+      volume.gain.setTargetAtTime(.045+.075*revs+.02*load,audio.currentTime,.12);
     }
   }
   const orbit=T.MathUtils.degToRad(angle.valueAsNumber);
