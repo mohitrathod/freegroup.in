@@ -540,7 +540,22 @@ function buildStuntLane(stations,railColor=0xffad24,bridge=false){
       x+side*halfWidth*Math.cos(heading), y+side*bank, z+side*halfWidth*Math.sin(heading)
     ]);
   });
-  panels(edges,0xff680c,scene);
+  // Narrow strips keep the changing bank smooth across this wide deck.
+  // Use the very same triangles for rendering and tyre contact.
+  const triangles=[];
+  const strips=bridge?8:1;
+  for(let j=0;j<strips;j++){
+    const strip=strips===1?edges:edges.map(([a,b])=>
+      [j/strips,(j+1)/strips].map(t=>a.map((v,k)=>v+(b[k]-v)*t)));
+    panels(strip,0xff680c,scene);
+    for(let i=1;i<strip.length;i++){
+      const [a,b]=strip[i-1], [c,d]=strip[i];
+      triangles.push([a,b,c],[b,d,c]);
+    }
+  }
+  if(bridge){
+    panels(stations.map(({x,y,z})=>[[x,y-.4,z],[x,y-.02,z]]),0x345c73,scene);
+  }
   for(const side of [0,1]){
     panels(edges.map((pair,i)=>{
       const [x,y,z]=pair[side];
@@ -554,14 +569,12 @@ function buildStuntLane(stations,railColor=0xffad24,bridge=false){
   for(const pair of edges){
     for(const vertex of pair) bounds.expandByPoint(point.fromArray(vertex));
   }
-  const triangles=[];
   stuntLanes.push({bounds,triangles});
   for(let i=1;i<edges.length;i++){
-    const [a,b]=edges[i-1], [c,d]=edges[i];
-    triangles.push([a,b,c],[b,d,c]);
     const station=stations[i];
     if(i%5===0 && station.y>1){
-      box(.6,station.y,.65,0x345c73,station.x,station.y/2,station.z);
+      const supportHeight=station.y-(bridge?.35:0);
+      box(.6,supportHeight,.65,0x345c73,station.x,supportHeight/2,station.z);
     }
   }
 }
@@ -573,7 +586,7 @@ for(let i=0;i<=22;i++){
 for(let i=1;i<=24;i++){
   const angle=Math.PI*i/48;
   climb.push({x:-18-10*Math.cos(angle),z:10-10*Math.sin(angle),
-    y:3.71,heading:angle,bank:-1.25*Math.sin(angle*2),halfWidth:5,guarded:true});
+    y:3.71,heading:angle,bank:-1.25*Math.sin(angle*2)**2,halfWidth:5,guarded:true});
 }
 for(let i=1;i<=9;i++){
   climb.push({x:-18+i,z:0,y:3.71+.028*i*i,heading:Math.PI/2,halfWidth:5-1.4*i/9,guarded:i<=3});
@@ -639,7 +652,7 @@ function stuntHeight(x,z){
       const bx=b[0]-a[0], bz=b[2]-a[2], cx=c[0]-a[0], cz=c[2]-a[2];
       const dx=x-a[0], dz=z-a[2], det=bx*cz-bz*cx;
       const u=(dx*cz-dz*cx)/det, v=(bx*dz-bz*dx)/det;
-      if(u>=0 && v>=0 && u+v<=1) return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]);
+      if(u>=-1e-9 && v>=-1e-9 && u+v<=1+1e-9) return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]);
     }
   }
   return .06;
