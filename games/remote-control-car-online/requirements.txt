@@ -44,3 +44,9 @@ Driving physics
   during jumps and on the loop. Preserve tangential momentum on landing.
 * Model wheelbase, steering response, cornering grip, coasting resistance
   and braking before reverse. Keep keyboard and touch inputs equivalent.
+
+Bridge handling
+* Provide a wider banked bridge bend and solid guardrails that guide glancing
+  contacts. Keep the jump lip open and the road underneath driveable.
+* Use the bundled cannon-es 0.20.0 engine for horizontal chassis integration
+  and rail contact at the existing fixed simulation rate.

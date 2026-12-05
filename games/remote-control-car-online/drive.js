@@ -1,4 +1,5 @@
 import * as T from './three.module.min.js';
+import {World,Body,Vec3,Sphere,Box,SAPBroadphase} from './cannon-es-0.20.0.js';
 
 const renderer = new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -516,18 +517,36 @@ for(const ramp of ramps){
   }
 }
 // Sample the same deck triangles for the artwork and the tyres.
+// Cannon resolves horizontal chassis motion against the bridge barriers.
+// The stunt deck sampler supplies vertical tyre contact, including ramps
+// above driveable roads; the loop has its own constrained path.
+const chassisWorld=new World();
+chassisWorld.broadphase=new SAPBroadphase(chassisWorld);
+chassisWorld.defaultContactMaterial.friction=0;
+const chassisBody=new Body({mass:1,shape:new Sphere(1.1),fixedRotation:true,linearDamping:0});
+chassisBody.linearFactor.set(1,0,1);
+chassisWorld.addBody(chassisBody);
+function addBridgeRail(a,b){
+  const dx=b[0]-a[0],dz=b[2]-a[2];
+  const rail=new Body({mass:0,shape:new Box(new Vec3(.12,.48,Math.hypot(dx,dz)/2+.015))});
+  rail.position.set((a[0]+b[0])/2,(a[1]+b[1])/2+.36,(a[2]+b[2])/2);
+  rail.quaternion.setFromAxisAngle(new Vec3(0,1,0),Math.atan2(dx,dz));
+  chassisWorld.addBody(rail);
+}
 const stuntLanes=[];
-function buildStuntLane(stations,railColor=0xffad24){
-  const edges=stations.map(({x,z,y,heading,bank=0})=>{
+function buildStuntLane(stations,railColor=0xffad24,bridge=false){
+  const edges=stations.map(({x,z,y,heading,bank=0,halfWidth=3.6})=>{
     return [-1,1].map(side=>[
-      x+side*3.6*Math.cos(heading), y+side*bank, z+side*3.6*Math.sin(heading)
+      x+side*halfWidth*Math.cos(heading), y+side*bank, z+side*halfWidth*Math.sin(heading)
     ]);
   });
   panels(edges,0xff680c,scene);
   for(const side of [0,1]){
-    panels(edges.map(pair=>{
+    panels(edges.map((pair,i)=>{
       const [x,y,z]=pair[side];
-      return [[x,y-.22,z],[x,y+.19,z]];
+      const barrier=bridge && stations[i].guarded;
+      if(barrier && i && stations[i-1].guarded) addBridgeRail(edges[i-1][side],pair[side]);
+      return [[x,y-.22,z],[x,y+(barrier?.84:.19),z]];
     }),railColor,scene);
   }
   const bounds=new T.Box3();
@@ -549,17 +568,17 @@ function buildStuntLane(stations,railColor=0xffad24){
 const climb=[];
 for(let i=0;i<=22;i++){
   const t=i/22;
-  climb.push({x:-28,z:32-i,y:.11+3.6*(1-Math.cos(Math.PI*t))/2,heading:0});
+  climb.push({x:-28,z:32-i,y:.11+3.6*(1-Math.cos(Math.PI*t))/2,heading:0,halfWidth:3.6+1.4*t,guarded:i>=18});
 }
 for(let i=1;i<=24;i++){
   const angle=Math.PI*i/48;
   climb.push({x:-18-10*Math.cos(angle),z:10-10*Math.sin(angle),
-    y:3.71,heading:angle,bank:-.85*Math.sin(angle*2)});
+    y:3.71,heading:angle,bank:-1.25*Math.sin(angle*2),halfWidth:5,guarded:true});
 }
 for(let i=1;i<=9;i++){
-  climb.push({x:-18+i,z:0,y:3.71+.028*i*i,heading:Math.PI/2});
+  climb.push({x:-18+i,z:0,y:3.71+.028*i*i,heading:Math.PI/2,halfWidth:5-1.4*i/9,guarded:i<=3});
 }
-buildStuntLane(climb);
+buildStuntLane(climb,0xffad24,true);
 const landing=[];
 for(let i=0;i<=15;i++){
   landing.push({x:-4+i,z:0,y:.11+5.1*(1-i/15)**1.5,heading:Math.PI/2});
@@ -730,6 +749,7 @@ function driveLoop(dt,throttle){
 }
 function driveGround(dt,steering,startX,startZ,throttle=0){
   steerAngle=T.MathUtils.damp(steerAngle,steering*.68,14,dt);
+  let yawStep=0;
   if(grounded){
     // Opposite pedal input brakes to rest before engaging reverse.
     const braking=throttle*speed<0;
@@ -740,13 +760,32 @@ function driveGround(dt,steering,startX,startZ,throttle=0){
     const driven=speed+(motor-incline)*dt;
     speed=Math.sign(driven)*Math.max(0,Math.abs(driven)-resistance*dt);
     // Bicycle steering model, limited by the tyres' lateral acceleration.
-    const gripLimit=10/Math.max(.1,Math.abs(speed));
+    const onBridgeBend=car.position.y>2.3 && startX<=-17 && startZ<=12 &&
+      startZ>=-5 && Math.abs(Math.hypot(startX+18,startZ-10)-10)<5;
+    const gripLimit=(onBridgeBend?24:10)/Math.max(.1,Math.abs(speed));
     const yawRate=T.MathUtils.clamp(speed*Math.tan(steerAngle)/wheelbase,-gripLimit,gripLimit);
-    car.rotation.y+=yawRate*dt/2;
-    car.translateZ(-speed*dt);
-    car.rotation.y+=yawRate*dt/2;
-  } else {
-    car.translateZ(-speed*dt);
+    yawStep=yawRate*dt;
+  }
+  const heading=car.rotation.y+yawStep/2;
+  chassisBody.position.set(startX,car.position.y+.65,startZ);
+  chassisBody.aabbNeedsUpdate=true;
+  chassisWorld.broadphase.dirty=true;
+  chassisBody.velocity.set(-Math.sin(heading)*speed,0,-Math.cos(heading)*speed);
+  chassisWorld.step(dt);
+  car.position.x=chassisBody.position.x;
+  car.position.z=chassisBody.position.z;
+  car.rotation.y+=yawStep;
+  if(chassisWorld.contacts.length){
+    // A glancing contact follows the rail. A head-on contact sheds speed.
+    const {x,z}=chassisBody.velocity;
+    const along=-x*Math.sin(heading)-z*Math.cos(heading);
+    if(along*speed>0 && Math.abs(along)>.5){
+      const sign=Math.sign(speed);
+      car.rotation.y=Math.atan2(-x*sign,-z*sign);
+      speed=sign*Math.min(Math.abs(speed),Math.hypot(x,z));
+    } else {
+      speed=0;
+    }
   }
   car.position.x=T.MathUtils.clamp(car.position.x,-72,72);
   car.position.z=T.MathUtils.clamp(car.position.z,-72,72);
