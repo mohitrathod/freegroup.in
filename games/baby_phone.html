@@ -1078,6 +1078,21 @@
         playResponse(modes[key.mode]());
       }
 
+      // Keep a touch session single-fingered, even if the first finger lifts
+      // while another finger is still resting on the screen.
+      let touchSessionActive = false;
+      document.addEventListener("touchstart", (event) => {
+        if (touchSessionActive || event.touches.length > 1) {
+          event.preventDefault();
+        }
+        touchSessionActive = true;
+      }, { capture: true, passive: false });
+      function endTouchSession(event) {
+        if (event.touches.length === 0) touchSessionActive = false;
+      }
+      document.addEventListener("touchend", endTouchSession, true);
+      document.addEventListener("touchcancel", endTouchSession, true);
+
       phoneKeys.forEach((button) => {
         button.addEventListener("click", () => {
           animateButton(button);
