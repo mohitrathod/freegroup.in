@@ -72,6 +72,18 @@ for(const x of [-28,24]){
   box(7,.08,9,0x495968,x,.01,-40.5);
 }
 
+// Outer boulevards and four links to the city ring.
+for(const side of [-1,1]){
+  box(139,.08,7,0x495968,0,.01,side*66);
+  box(7,.08,125,0x495968,side*66,.01,0);
+  box(22,.08,6,0x495968,side*55,.01,side===1?10:-12);
+  box(7,.08,21,0x495968,side===1?24:-28,.01,side*55.5);
+  for(let i=-60;i<=60;i+=5){
+    if(Math.abs(i-(side===1?24:-28))>4) box(2,.02,.16,0xffdf88,i,.062,side*66);
+    if(Math.abs(i-(side===1?10:-12))>4) box(.16,.02,2,0xffdf88,side*66,.062,i);
+  }
+}
+
 // Low-rise blocks face the outer avenues. Keep their solid footprints
 // alongside their rendered dimensions for vehicle contact.
 const buildings=[];
@@ -169,13 +181,14 @@ function placeGate(){
 }
 placeGate();
 for(let i=0;i<44;i++){
-  const angle=i*2.4, radius=70+(i%5)*3;
+  const angle=i*2.4, radius=109+(i%5)*3;
   const x=Math.cos(angle)*radius,z=Math.sin(angle)*radius;
   box(.8,2,.8,0xab7654,x,1,z);
   shape(new T.ConeGeometry(2.3,5,7),0x358b70,x,4,z);
 }
 for(let i=0;i<12;i++){
   const x=(i%2?1:-1)*14,z=Math.floor(i/2)*8-20;
+  if(x===14 && z>=20) continue;
   box(1,.18,1,0xff923d,x,.18,z);
   shape(new T.ConeGeometry(.42,1.25,12),0xff793d,x,.85,z);
 }
@@ -575,18 +588,28 @@ loop.position.set(12,.06,24);
 scene.add(loop);
 const loopRadius=4.5;
 const loopHalfWidth=3.3;
-box(24,.06,2*loopHalfWidth,0xff680c,12,.027,24);
-for(const x of [2.5,5,19,21.5]){
-  for(const side of [-1,1]){
-    const stripe=box(1.2,.014,.2,0xffe29b,x,.067,24+side*.4);
-    stripe.rotation.y=-side*Math.sign(x-12)*.65;
+const laneOffset=4.2;
+const fullTurn=2*Math.PI;
+// Half a cosine shifts the deck sideways with a horizontal, straight
+// tangent at both ends. In reverse the car follows the same strip.
+function loopLaneZ(a){
+  return -laneOffset*Math.cos(a/2);
+}
+for(const side of [-1,1]){
+  const z=loop.position.z+side*laneOffset;
+  box(14,.06,2*loopHalfWidth,0xff680c,12+side*7,.03,z);
+  for(const dx of [7,10]){
+    for(const edge of [-1,1]){
+      const stripe=box(1.2,.014,.2,0xffe29b,12+side*dx,.068,z+edge*.4);
+      stripe.rotation.y=-edge*side*.65;
+    }
   }
 }
 const surface=[];
 const rails=[[],[]];
 for(let i=0;i<=96;i++){
   const angle=i*Math.PI/48;
-  const point=(radius,z)=>[radius*Math.sin(angle),loopRadius-radius*Math.cos(angle),z];
+  const point=(radius,z)=>[radius*Math.sin(angle),loopRadius-radius*Math.cos(angle),loopLaneZ(angle)+z];
   surface.push([point(loopRadius,-loopHalfWidth),point(loopRadius,loopHalfWidth)]);
   for(const [side,z] of [-loopHalfWidth,loopHalfWidth].entries()){
     rails[side].push([point(loopRadius-.12,z),point(loopRadius+.18,z)]);
@@ -595,44 +618,60 @@ for(let i=0;i<=96;i++){
 panels(surface,0xff680c,loop);
 for(const rail of rails) panels(rail,0xffad24,loop);
 for(const x of [-loopRadius,loopRadius]){
-  for(const z of [-loopHalfWidth,loopHalfWidth]) box(.22,loopRadius,.22,0x345c73,x,loopRadius/2,z,loop);
+  for(const z of [-loopHalfWidth,loopHalfWidth]) box(.22,loopRadius,.22,0x345c73,x,loopRadius/2,z+loopLaneZ(x>0?Math.PI/2:3*Math.PI/2),loop);
 }
 let loopAngle=null,loopCooldown=0,loopDirection=1;
+let lanePosition=0;
+const loopForward=new T.Vector3(),loopUp=new T.Vector3(),loopRight=new T.Vector3();
+const loopBack=new T.Vector3();
+const orientation=new T.Matrix4();
+function laneDerivative(a){return laneOffset*.5*Math.sin(a/2);}
 function poseOnLoop(){
-  car.position.x=loop.position.x+loopDirection*loopRadius*Math.sin(loopAngle);
-  car.position.y=loop.position.y+loopRadius*(1-Math.cos(loopAngle));
-  car.rotation.set(0,-loopDirection*Math.PI/2,loopDirection*loopAngle,'ZYX');
+  const a=loopAngle, dir=loopDirection;
+  car.position.set(loop.position.x+dir*loopRadius*Math.sin(a),
+    loop.position.y+loopRadius*(1-Math.cos(a)),
+    loop.position.z+dir*loopLaneZ(a)+lanePosition);
+  loopForward.set(dir*loopRadius*Math.cos(a),loopRadius*Math.sin(a),dir*laneDerivative(a)).normalize();
+  loopRight.set(dir*Math.sin(a),-Math.cos(a),0).cross(loopForward).normalize();
+  loopUp.crossVectors(loopRight,loopForward);
+  orientation.makeBasis(loopRight,loopUp,loopBack.copy(loopForward).negate());
+  car.setRotationFromMatrix(orientation);
   coupe.rotation.set(0,0,0);
   verticalSpeed=0;
 }
-function tryLoopEntry(startX){
-  const direction=Math.sign(car.position.x-startX);
-  if(loopCooldown || !grounded || speed<=0 || direction===0 ||
-     (startX-loop.position.x)*direction>0 || (car.position.x-loop.position.x)*direction<=0 ||
-     Math.abs(car.position.z-loop.position.z)>loopHalfWidth-1.3 ||
-     -Math.sin(car.rotation.y)*direction<.85) return;
-  loopDirection=direction;
-  loopAngle=(car.position.x-loop.position.x)*direction/loopRadius;
+function tryLoopEntry(startX,startZ){
+  const dir=Math.sign(car.position.x-startX);
+  if(loopCooldown || !grounded || speed<=0 || !dir ||
+     (startX-loop.position.x)*dir>0 || (car.position.x-loop.position.x)*dir<=0 ||
+     -Math.sin(car.rotation.y)*dir<.85) return;
+  const t=(loop.position.x-startX)/(car.position.x-startX);
+  const crossZ=startZ+t*(car.position.z-startZ);
+  const lateral=crossZ-(loop.position.z+dir*loopLaneZ(0));
+  if(Math.abs(lateral)>loopHalfWidth-1.3) return;
+  lanePosition=lateral;
+  loopDirection=dir;
+  speed*=-Math.sin(car.rotation.y)*dir;
+  loopAngle=(car.position.x-loop.position.x)*dir/loopRadius;
   poseOnLoop();
 }
 function driveLoop(dt,throttle){
   const gravity=4;
-  speed=T.MathUtils.clamp(speed+(throttle*4*(fuel>0?1:.25)-gravity*Math.sin(loopAngle))*dt,-15,15);
+  const metric=Math.hypot(loopRadius,laneDerivative(loopAngle));
+  const incline=loopRadius*Math.sin(loopAngle)/metric;
+  speed=T.MathUtils.clamp(speed+(throttle*4*(fuel>0?1:.25)-gravity*incline)*dt,-15,15);
   const step=speed*dt;
-  loopAngle+=step/loopRadius;
-  const finished=loopAngle>=2*Math.PI || loopAngle<=0;
-  const beyond=finished?(loopAngle-(speed>0?2*Math.PI:0))*loopRadius:0;
-  if(finished) loopAngle=speed>0?2*Math.PI:0;
+  const next=loopAngle+step/metric;
+  loopAngle=T.MathUtils.clamp(next,0,fullTurn);
   poseOnLoop();
   const cosine=Math.cos(loopAngle);
-  if(finished || speed*speed < -gravity*loopRadius*cosine){
-    const horizontal=loopDirection*speed*cosine;
-    verticalSpeed=finished?0:speed*Math.sin(loopAngle);
-    car.position.x+=loopDirection*beyond;
-    const facing=cosine<0?-loopDirection:loopDirection;
-    car.rotation.set(0,-facing*Math.PI/2,0,'ZYX');
-    speed=horizontal*facing;
-    grounded=finished;
+  const end=next>=fullTurn || next<=0;
+  const trackSpeed=speed*loopRadius/Math.hypot(loopRadius,laneDerivative(loopAngle));
+  if(end || trackSpeed*trackSpeed < -gravity*loopRadius*cosine){
+    verticalSpeed=end?0:speed*loopForward.y;
+    car.position.x+=loopDirection*(next-loopAngle)*loopRadius;
+    car.rotation.set(0,Math.atan2(-loopForward.x,-loopForward.z),0);
+    speed*=Math.hypot(loopForward.x,loopForward.z);
+    grounded=end;
     grade=0;
     loopAngle=null;
     loopCooldown=1;
@@ -647,8 +686,8 @@ function driveGround(dt,steering,startX,startZ,throttle=0){
     car.rotation.y+=steering*Math.tanh(speed/4)*2*dt;
   }
   car.translateZ(-speed*dt);
-  car.position.x=T.MathUtils.clamp(car.position.x,-48,48);
-  car.position.z=T.MathUtils.clamp(car.position.z,-49,49);
+  car.position.x=T.MathUtils.clamp(car.position.x,-72,72);
+  car.position.z=T.MathUtils.clamp(car.position.z,-72,72);
   for(const b of buildings){
     if(car.position.y>b.h || Math.abs(car.position.x-b.x)>b.w/2+1.2 ||
        Math.abs(car.position.z-b.z)>b.d/2+1.2) continue;
@@ -686,6 +725,26 @@ function driveGround(dt,steering,startX,startZ,throttle=0){
   return travel;
 }
 const worldUp=new T.Vector3(0,1,0);
+let sideView=0;
+const sideEye=new T.Vector3(),sideTarget=new T.Vector3();
+function updateDriveCamera(dt){
+  const orbit=T.MathUtils.degToRad(angle.valueAsNumber);
+  offset.set(Math.sin(orbit)*distance.valueAsNumber,height.valueAsNumber,Math.cos(orbit)*distance.valueAsNumber).applyAxisAngle(worldUp,car.rotation.y).add(car.position);
+
+  target.set(-Math.sin(orbit)*4.5,.8,-Math.cos(orbit)*4.5).applyAxisAngle(worldUp,car.rotation.y).add(car.position);
+  const dx=car.position.x-loop.position.x;
+  const approach=Math.abs(dx)<10 && Math.abs(dx)>0 &&
+    Math.abs(car.position.z-loop.position.z-Math.sign(dx)*laneOffset)<2 &&
+    Math.sin(car.rotation.y)*Math.sign(dx)>.85 && speed>1 && !loopCooldown;
+  sideView=T.MathUtils.damp(sideView,loopAngle!==null || approach?1:0,5,dt);
+  sideTarget.set(loop.position.x,loop.position.y+loopRadius,loop.position.z);
+  sideTarget.lerp(car.position,.25);
+  sideEye.copy(sideTarget);
+  sideEye.y+=1.4;
+  sideEye.z+=Math.max(18,14/camera.aspect);
+  camera.position.copy(offset.lerp(sideEye,sideView));
+  camera.lookAt(target.lerp(sideTarget,sideView));
+}
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(.05,clock.getDelta());
   advanceTraffic(dt);
@@ -702,7 +761,7 @@ renderer.setAnimationLoop(()=>{
     travel=driveLoop(dt,throttle);
   } else {
     travel=driveGround(dt,steering,startX,startZ,throttle);
-    tryLoopEntry(startX);
+    tryLoopEntry(startX,startZ);
   }
   const roadSpeed=dt>0 ? travel/dt : 0;
   for(const {wheel} of coupeWheels) wheel.rotation.x-=Math.sign(speed)*travel/.46;
@@ -719,10 +778,7 @@ renderer.setAnimationLoop(()=>{
       volume.gain.setTargetAtTime(.06+.09*revs+.03*load,audio.currentTime,.12);
     }
   }
-  const orbit=T.MathUtils.degToRad(angle.valueAsNumber);
-  offset.set(Math.sin(orbit)*distance.valueAsNumber,height.valueAsNumber,Math.cos(orbit)*distance.valueAsNumber).applyAxisAngle(worldUp,car.rotation.y).add(car.position);
-  camera.position.copy(offset);
-  camera.lookAt(target.set(-Math.sin(orbit)*4.5,.8,-Math.cos(orbit)*4.5).applyAxisAngle(worldUp,car.rotation.y).add(car.position));
+  updateDriveCamera(dt);
   const refueling=Math.abs(speed)<.5 && Math.abs(car.position.x-fuelStation.position.x)<2.2 && Math.abs(car.position.z-fuelStation.position.z)<3.2;
   if(refueling && !wasRefueling && fuel<fuelCapacity) flashMission('Fueling…');
   wasRefueling=refueling;

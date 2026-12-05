@@ -25,3 +25,10 @@ Loop and city update
   gates and stunt lanes connected.
 * Add city blocks, sidewalks, crossings and streetlights around the expanded
   roads. Keep the driving lanes and stunt approaches clear.
+
+Loop visibility and driving area
+* Frame the loop from the side during a run and return to the player's chase
+  camera on exit.
+* Separate the approach and runout lanes. Match the car's position and heading
+  to the same curved deck that players see in either direction.
+* Connect the city grid to a larger outer driving circuit on all four sides.
