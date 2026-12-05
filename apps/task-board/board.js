@@ -16,6 +16,29 @@ const fileInput = document.querySelector('#file');
 let tasks = [];
 let editingId = null;
 let draggedId = null;
+let toastTimer;
+
+function showToast(text) {
+  const toast = document.querySelector('#toast');
+  clearTimeout(toastTimer);
+  toast.textContent = text;
+  toast.hidden = false;
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 3000);
+}
+
+function confirmAction(title, description, action, destructive = false) {
+  const confirmDialog = document.querySelector('#confirm-dialog');
+  document.querySelector('#confirm-title').textContent = title;
+  document.querySelector('#confirm-description').textContent = description;
+  const button = document.querySelector('#confirm-action');
+  button.textContent = action;
+  button.classList.toggle('destructive', destructive);
+  confirmDialog.returnValue = 'cancel';
+  return new Promise(resolve => {
+    confirmDialog.addEventListener('close', () => resolve(confirmDialog.returnValue === 'confirm'), { once: true });
+    confirmDialog.showModal();
+  });
+}
 
 for (const stage of stages) statusField.add(new Option(stage.label, stage.id));
 
@@ -116,7 +139,12 @@ function render() {
     column.addEventListener('drop', event => {
       event.preventDefault();
       column.classList.remove('drag-over');
-      if (draggedId) save(tasks.map(task => task.id === draggedId ? { ...task, status: stage.id } : task));
+      if (draggedId) {
+        const task = tasks.find(item => item.id === draggedId);
+        if (task && task.status !== stage.id && save(tasks.map(item => item.id === draggedId ? { ...item, status: stage.id } : item))) {
+          showToast('Task updated.');
+        }
+      }
       draggedId = null;
     });
     board.append(column);
@@ -126,6 +154,7 @@ function render() {
 function openTask(task = null) {
   editingId = task?.id ?? null;
   form.reset();
+  document.querySelector('#title-error').textContent = '';
   document.querySelector('#dialog-title').textContent = task ? 'Edit task' : 'New task';
   document.querySelector('#title').value = task?.title ?? '';
   document.querySelector('#description').value = task?.description ?? '';
@@ -142,17 +171,25 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   const title = document.querySelector('#title').value.trim();
   if (!title) {
-    document.querySelector('#title').setCustomValidity('Enter a title.');
-    document.querySelector('#title').reportValidity();
+    document.querySelector('#title-error').textContent = 'Enter a title.';
+    document.querySelector('#title').focus();
     return;
   }
   const task = { id: editingId ?? crypto.randomUUID(), title, description: document.querySelector('#description').value, status: statusField.value };
   const next = editingId ? tasks.map(item => item.id === editingId ? task : item) : [...tasks, task];
-  if (save(next)) dialog.close();
+  if (save(next)) {
+    dialog.close();
+    showToast(editingId ? 'Task updated.' : 'Task added.');
+  }
 });
-document.querySelector('#title').addEventListener('input', event => event.target.setCustomValidity(''));
-document.querySelector('#delete').addEventListener('click', () => {
-  if (confirm('Delete this task?') && save(tasks.filter(task => task.id !== editingId))) dialog.close();
+document.querySelector('#title').addEventListener('input', () => { document.querySelector('#title-error').textContent = ''; });
+document.querySelector('#delete').addEventListener('click', async () => {
+  if (await confirmAction('Delete task?', 'This task will be permanently removed from your board.', 'Delete task', true)) {
+    if (save(tasks.filter(task => task.id !== editingId))) {
+      dialog.close();
+      showToast('Task deleted.');
+    }
+  }
 });
 
 document.querySelector('#export').addEventListener('click', async () => {
@@ -166,7 +203,7 @@ document.querySelector('#export').addEventListener('click', async () => {
     link.download = 'freegroup-task-board.json.gz';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    message.textContent = 'Backup exported.';
+    showToast('Backup exported.');
   } catch {
     message.textContent = 'Export failed. Your browser may not support compressed downloads.';
   }
@@ -187,8 +224,8 @@ fileInput.addEventListener('change', async () => {
     const data = JSON.parse(json);
     if (data.format !== 'freegroup-task-board' || data.version !== 1) throw new Error('This is not a supported task board backup.');
     const imported = validTasks(data.tasks);
-    if (tasks.length && !confirm('Replace your current board with the imported tasks?')) return;
-    if (save(imported)) message.textContent = 'Board imported.';
+    if (tasks.length && !await confirmAction('Import board?', 'This will replace the tasks currently saved in this browser.', 'Replace board', true)) return;
+    if (save(imported)) showToast('Board imported.');
   } catch (error) {
     message.textContent = 'Import failed. ' + (error.message || 'Check your backup file.');
   } finally {

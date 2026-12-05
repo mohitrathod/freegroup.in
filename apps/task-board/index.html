@@ -18,7 +18,7 @@
 <main>
   <div class="heading">
     <div><p class="eyebrow">MAKE PROGRESS</p><h1>Task board</h1><p class="intro">Drag cards between columns, or edit a task to change its status.</p></div>
-    <button class="primary" id="add-task">＋ New task</button>
+    <button class="primary" id="add-task">+ New task</button>
   </div>
   <div class="toolbar">
     <div class="board-title"><span id="task-count"></span></div>
@@ -29,13 +29,25 @@
   <div class="board" id="board"></div>
 </main>
 <dialog id="task-dialog">
-  <form id="task-form">
+  <form id="task-form" novalidate>
     <div class="dialog-heading"><div><p class="eyebrow">TASK DETAILS</p><h2 id="dialog-title">New task</h2></div><button class="close" type="button" id="close" aria-label="Close">×</button></div>
-    <label for="title">Title</label><input id="title" name="title" maxlength="200" required>
+    <label for="title">Title</label><input id="title" name="title" maxlength="200" required aria-describedby="title-error"><span id="title-error" class="field-error" role="alert"></span>
     <label for="description">Description <span>optional</span></label><textarea id="description" name="description" rows="5" maxlength="10000"></textarea>
     <label for="status">Status</label><select id="status" name="status"></select>
     <div class="dialog-actions"><button type="button" id="delete" class="delete" hidden>Delete task</button><div class="spacer"></div><button type="button" id="cancel">Cancel</button><button type="submit" class="primary">Save task</button></div>
   </form>
 </dialog>
+<dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+  <form method="dialog" class="confirm-form">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-description"></p>
+    <div class="dialog-actions">
+      <div class="spacer"></div>
+      <button value="cancel" autofocus>Cancel</button>
+      <button id="confirm-action" value="confirm" class="primary">Confirm</button>
+    </div>
+  </form>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>

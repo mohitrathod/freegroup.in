@@ -72,10 +72,29 @@ input, textarea, select { width: 100%; border: 1px solid #dadce0; border-radius:
 textarea { resize: vertical; }
 .dialog-actions { display: flex; gap: 8px; margin-top: 24px; align-items: center; }
 .spacer { flex: 1; }
-.delete { background: transparent; color: #b3261e; padding-left: 0; }
+.delete {
+  background: #fceeed;
+  color: #a51e17;
+}
+.delete:hover { background: #f8d8d5; }
+.delete:focus-visible { outline-color: #b3261e; }
 @media (max-width: 650px) {
   .topbar { padding: 12px; gap: 10px; }
   main { padding: 24px 12px; }
   .heading { align-items: flex-start; flex-wrap: wrap; }
   .home-link { padding: 9px 4px; }
+  .card-footer button { min-height: 40px; min-width: 48px; }
+  .dialog-actions { flex-wrap: wrap; }
+  .toast { right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
+
 }
+
+#confirm-dialog { width: min(440px, calc(100% - 28px)); }
+.confirm-form h2 { font-size: 17px; margin: 0 0 10px; }
+.confirm-form p { color: #5f6368; font-size: 14px; margin: 0; }
+#confirm-action.destructive { background: #b3261e; }
+#confirm-action.destructive:hover { background: #8c1d18; }
+.field-error { display: block; color: #b3261e; font-size: 12px; margin-top: 4px; }
+.field-error:empty { display: none; }
+.toast { position: fixed; bottom: 24px; right: 24px; z-index: 10000; max-width: calc(100vw - 48px); padding: 12px 20px; border-radius: 8px; background: #15803d; color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 4px 16px #0003; }
+.toast[hidden] { display: none; }
