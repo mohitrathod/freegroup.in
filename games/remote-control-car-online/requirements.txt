@@ -17,3 +17,11 @@ Requested changes
   and drive forces to tyre contact, and let gravity change speed on grades.
 * Check the new courses at low and high speed, including landing and returning
   to ordinary driving. Verify that the existing loop still works.
+
+Loop and city update
+* Give the loop a visible straight approach on both sides. Let cars enter from
+  either direction, roll back or detach when slow, and exit onto the runout.
+* Enlarge the perimeter road and playable bounds while keeping the original
+  gates and stunt lanes connected.
+* Add city blocks, sidewalks, crossings and streetlights around the expanded
+  roads. Keep the driving lanes and stunt approaches clear.
