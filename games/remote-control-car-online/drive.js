@@ -513,6 +513,17 @@ for(let i=0;i<=15;i++){
   landing.push({x:-4+i,z:0,y:.11+5.1*(1-i/15)**1.5,heading:Math.PI/2});
 }
 buildStuntLane(landing);
+// Two off-road lines between the northern cross streets. Both entrances
+// meet the grass, so each course can also be driven in reverse.
+const rhythm=[], tabletop=[];
+for(let i=0;i<=40;i++){
+  const t=i/40, z=-34+20*t;
+  rhythm.push({x:-20,z,y:.06+.88*Math.sin(2*Math.PI*t)**2,heading:0});
+  const approach=Math.min(1,t/.35,(1-t)/.35);
+  tabletop.push({x:6,z,y:.06+2.6*(1-Math.cos(Math.PI*approach))/2,heading:0});
+}
+buildStuntLane(rhythm);
+buildStuntLane(tabletop);
 function stuntHeight(x,z){
   for(const [a,b,c] of stuntTriangles){
     const bx=b[0]-a[0], bz=b[2]-a[2], cx=c[0]-a[0], cz=c[2]-a[2];
@@ -526,7 +537,7 @@ function trackHeight(x,z){
   const ramp=ramps.find(r=>Math.abs(x-r.x)<=3.24 && Math.abs(z-r.z)<=r.length/2);
   return ramp ? .11+rampHeight(ramp,z) : stuntHeight(x,z);
 }
-let verticalSpeed=0;
+let verticalSpeed=0, grounded=true, grade=0;
 const loop=new T.Group();
 loop.position.set(12,.06,24);
 scene.add(loop);
@@ -570,13 +581,19 @@ function driveLoop(dt,throttle){
     car.position.x+=beyond;
     car.rotation.set(0,horizontal<0?Math.PI/2:-Math.PI/2,0,'ZYX');
     speed=Math.abs(horizontal);
+    grounded=false;
     loopAngle=null;
     loopCooldown=1;
   }
   return Math.abs(step);
 }
-function driveGround(dt,steering,startX,startZ){
-  car.rotation.y+=steering*Math.tanh(speed/4)*2*dt;
+function driveGround(dt,steering,startX,startZ,throttle=0){
+  if(grounded){
+    const target=throttle*(throttle>0?15:7)*(fuel>0?1:.25);
+    speed=T.MathUtils.damp(speed,target,throttle?1.4:1.1,dt);
+    speed-=dt*9.8*grade/(1+grade*grade);
+    car.rotation.y+=steering*Math.tanh(speed/4)*2*dt;
+  }
   car.translateZ(-speed*dt);
   car.position.x=T.MathUtils.clamp(car.position.x,-40,40);
   car.position.z=T.MathUtils.clamp(car.position.z,-43,43);
@@ -600,7 +617,8 @@ function driveGround(dt,steering,startX,startZ){
     // grade traversed by the tyres can supply launch velocity.
     verticalSpeed=T.MathUtils.clamp((ground-previousY)/dt,-travel/dt,travel/dt);
   }
-  const grounded=car.position.y-ground<.1;
+  grounded=car.position.y===ground;
+  grade=grounded?slope/2:0;
   const bank=grounded ? Math.atan2(nearHeight(-forwardZ,forwardX)-nearHeight(forwardZ,-forwardX),2) : 0;
   coupe.rotation.z=T.MathUtils.damp(coupe.rotation.z,bank,10,dt);
   const pitch=grounded?Math.atan2(slope,2):Math.atan2(verticalSpeed*Math.sign(speed),Math.max(5,Math.abs(speed)));
@@ -612,7 +630,6 @@ renderer.setAnimationLoop(()=>{
   const dt=Math.min(.05,clock.getDelta());
   advanceTraffic(dt);
   const throttle=active('ArrowUp')-active('ArrowDown');
-  if(loopAngle===null) speed=T.MathUtils.damp(speed,throttle*(throttle>0?15:7)*(fuel>0?1:.25),throttle?1.4:2.4,dt);
   const steering=active('ArrowLeft')-active('ArrowRight');
   if(dt>0) pendingTaps.clear();
   for(const {axle,front} of coupeWheels){
@@ -624,7 +641,7 @@ renderer.setAnimationLoop(()=>{
   if(loopAngle!==null){
     travel=driveLoop(dt,throttle);
   } else {
-    travel=driveGround(dt,steering,startX,startZ);
+    travel=driveGround(dt,steering,startX,startZ,throttle);
     if(!loopCooldown && startX<=loop.position.x && car.position.x>loop.position.x &&
         Math.abs(car.position.z-loop.position.z)<1.2 && car.position.y<.15 &&
         -Math.sin(car.rotation.y)>.5 && speed>=8){

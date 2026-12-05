@@ -1,0 +1,19 @@
+Remote Control Car Online
+
+Current game requirements
+* Support keyboard and touch driving, including reverse, with adjustable camera,
+  sound and fullscreen controls.
+* Keep the road grid, traffic, ordered scoring gates, collision penalties,
+  fuel use and refuelling available while exploring stunts.
+* Keep the two road ramps, elevated banked jump and landing, and vertical loop.
+  Fast cars can complete the loop. Slow cars can lose contact. Keep the chase
+  camera upright throughout.
+
+Requested changes
+* Add more stunt layouts that players can drive into from the existing map.
+  The proposed additions are a rhythm lane with successive crests and a
+  tabletop with an uphill approach, flat top and descending exit.
+* Improve ramp physics. Carry horizontal momentum into jumps, limit steering
+  and drive forces to tyre contact, and let gravity change speed on grades.
+* Check the new courses at low and high speed, including landing and returning
+  to ordinary driving. Verify that the existing loop still works.
