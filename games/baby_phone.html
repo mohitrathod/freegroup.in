@@ -611,18 +611,15 @@
       const endButton = document.getElementById("end-button");
       const phoneKeys = document.querySelectorAll("[data-phone-key]");
       const animals = [
-        ["🐶", "Puppy says hello!", 440],
-        ["🐱", "Kitty says hello!", 523.25],
-        ["🐸", "Frog says hello!", 392],
-        ["🐤", "Chirp, chirp!", 659.25],
-        ["🐮", "Moo!", 329.63],
-        ["🦆", "Quack!", 349.23],
-        ["🐑", "Baa!", 392],
-        ["🐵", "Ooh-ooh!", 440],
-        ["🦁", "Roar!", 293.66],
-        ["🐷", "Oink!", 329.63],
-        ["🐘", "Trumpet!", 261.63],
-        ["🐝", "Buzz!", 587.33]
+        ["🐶", "Puppy says hello!", "puppy"],
+        ["🐱", "Kitty says hello!", "kitty"],
+        ["🐸", "Frog says hello!", "frog"],
+        ["🐤", "Chirp, chirp!", "bird"],
+        ["🐮", "Moo!", "cow"],
+        ["🦆", "Quack!", "duck"],
+        ["🐑", "Baa!", "sheep"],
+        ["🐵", "Ooh-ooh!", "monkey"],
+        ["🦁", "Roar!", "lion"]
       ];
       const friends = [
         ["🐻", "Bear says hello!"],
@@ -657,8 +654,8 @@
           face: "🎶", text: "Do Re Mi!", color: "#a9d8fa", audio: "do-re-mi"
         }),
         animals: () => {
-          const [face, text, note] = animals[Math.floor(Math.random() * animals.length)];
-          return { face, text, color: "#ffc4af", notes: [[note, 0, .18], [note * .8, .2, .2]] };
+          const [face, text, sound] = animals[Math.floor(Math.random() * animals.length)];
+          return { face, text, color: "#ffc4af", animalAudio: sound };
         },
         numbers: () => {
           const number = Math.floor(Math.random() * 9) + 1;
@@ -780,15 +777,15 @@
         activeTune = null;
       }
 
-      function playTune(name, rate = 1) {
+      function playTune(name, rate = 1, animal = false) {
         stopTune();
-        const tune = new Audio(`assets/rhymes/${name}.wav`);
+        const tune = new Audio(animal ? `assets/animals/${name}.mp3` : `assets/rhymes/${name}.wav`);
         activeTune = tune;
         tune.playbackRate = rate;
         const showPlaybackError = () => {
           if (activeTune !== tune) return;
           activeTune = null;
-          message.textContent = "Couldn't play this song. Tap Call to try again.";
+          message.textContent = "Couldn't play this sound. Tap Call to try again.";
         };
         tune.addEventListener("error", showPlaybackError, { once: true });
         tune.play().catch(showPlaybackError);
@@ -979,6 +976,10 @@
         avatar.classList.remove("bounce");
         void avatar.offsetWidth;
         avatar.classList.add("bounce");
+        if (response.animalAudio) {
+          playTune(response.animalAudio, 1, true);
+          return;
+        }
         if (response.audio) {
           playTune(response.audio, response.rate);
           return;
@@ -1071,8 +1072,8 @@
           return;
         }
         if (key.type === "animal") {
-          const [face, text, note] = animals[key.index];
-          playResponse({ face, text, color: "#ffc4af", notes: [[note, 0, .18], [note * .8, .2, .2]] });
+          const [face, text, sound] = animals[key.index];
+          playResponse({ face, text, color: "#ffc4af", animalAudio: sound });
           return;
         }
         playResponse(modes[key.mode]());
