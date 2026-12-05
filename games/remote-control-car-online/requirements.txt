@@ -1,0 +1,52 @@
+Remote Control Car Online
+
+Current game requirements
+* Support keyboard and touch driving, including reverse, with adjustable camera,
+  sound and fullscreen controls.
+* Keep the road grid, traffic, ordered scoring gates, collision penalties,
+  fuel use and refuelling available while exploring stunts.
+* Keep the two road ramps, elevated banked jump and landing, and vertical loop.
+  Fast cars can complete the loop. Slow cars can lose contact. Keep the chase
+  camera upright throughout.
+
+Requested changes
+* Add more stunt layouts that players can drive into from the existing map.
+  The proposed additions are a rhythm lane with successive crests and a
+  tabletop with an uphill approach, flat top and descending exit.
+* Improve ramp physics. Carry horizontal momentum into jumps, limit steering
+  and drive forces to tyre contact, and let gravity change speed on grades.
+* Check the new courses at low and high speed, including landing and returning
+  to ordinary driving. Verify that the existing loop still works.
+
+Loop and city update
+* Give the loop a visible straight approach on both sides. Let cars enter from
+  either direction, roll back or detach when slow, and exit onto the runout.
+* Enlarge the perimeter road and playable bounds while keeping the original
+  gates and stunt lanes connected.
+* Add city blocks, sidewalks, crossings and streetlights around the expanded
+  roads. Keep the driving lanes and stunt approaches clear.
+
+Loop visibility and driving area
+* Frame the loop from the side during a run and return to the player's chase
+  camera on exit.
+* Separate the approach and runout lanes. Match the car's position and heading
+  to the same curved deck that players see in either direction.
+* Connect the city grid to a larger outer driving circuit on all four sides.
+
+Outer stunt courses and mobile controls
+* Add a gap jump, elevated banked hairpin and alternating S-curves in the
+  outer districts. Give each a clear approach from the connecting roads.
+* Raise the touch driving controls slightly above their current bottom
+  position, respecting device safe areas. Test portrait and landscape input.
+
+Driving physics
+* Integrate car motion at a fixed 120 Hz. Use the same gravity on slopes,
+  during jumps and on the loop. Preserve tangential momentum on landing.
+* Model wheelbase, steering response, cornering grip, coasting resistance
+  and braking before reverse. Keep keyboard and touch inputs equivalent.
+
+Bridge handling
+* Provide a wider banked bridge bend and solid guardrails that guide glancing
+  contacts. Keep the jump lip open and the road underneath driveable.
+* Use the bundled cannon-es 0.20.0 engine for horizontal chassis integration
+  and rail contact at the existing fixed simulation rate.
