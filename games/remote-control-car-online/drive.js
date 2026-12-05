@@ -577,12 +577,12 @@ for(let i=0;i<=40;i++){
 buildStuntLane(rhythm);
 buildStuntLane(tabletop);
 // Northern drag strip. The quadratic takeoff ends with an upward tangent;
-// the far deck starts lower so a fast car can land on its descending face.
+// the descending catch deck follows the full-throttle landing trajectory.
 const takeoff=[],catchRamp=[];
 for(let i=0;i<=20;i++){
   const t=i/20;
   takeoff.push({x:-26+22*t,z:-55,y:.06+3.8*t*t,heading:Math.PI/2});
-  catchRamp.push({x:2+19*t,z:-55,y:.06+3.1*(1-t)**2,heading:Math.PI/2});
+  catchRamp.push({x:5+20*t,z:-55,y:.06+3.8*(1-t)**1.4,heading:Math.PI/2});
 }
 buildStuntLane(takeoff,0x37ceeb);
 buildStuntLane(catchRamp,0x37ceeb);
@@ -629,7 +629,10 @@ function trackHeight(x,z){
   const ramp=ramps.find(r=>Math.abs(x-r.x)<=3.24 && Math.abs(z-r.z)<=r.length/2);
   return ramp ? .11+rampHeight(ramp,z) : stuntHeight(x,z);
 }
-let verticalSpeed=0, grounded=true, grade=0;
+const gravity=9.81;
+const wheelbase=2.68;
+const physicsStep=1/120;
+let verticalSpeed=0, grounded=true, grade=0, steerAngle=0;
 const loop=new T.Group();
 loop.position.set(12,.06,24);
 scene.add(loop);
@@ -702,10 +705,10 @@ function tryLoopEntry(startX,startZ){
   poseOnLoop();
 }
 function driveLoop(dt,throttle){
-  const gravity=4;
   const metric=Math.hypot(loopRadius,laneDerivative(loopAngle));
   const incline=loopRadius*Math.sin(loopAngle)/metric;
-  speed=T.MathUtils.clamp(speed+(throttle*4*(fuel>0?1:.25)-gravity*incline)*dt,-15,15);
+  const drive=throttle*12*(fuel>0?1:.25)*Math.max(0,1-throttle*speed/16.8);
+  speed+=(drive-gravity*incline)*dt;
   const step=speed*dt;
   const next=loopAngle+step/metric;
   loopAngle=T.MathUtils.clamp(next,0,fullTurn);
@@ -726,13 +729,25 @@ function driveLoop(dt,throttle){
   return Math.abs(step);
 }
 function driveGround(dt,steering,startX,startZ,throttle=0){
+  steerAngle=T.MathUtils.damp(steerAngle,steering*.68,14,dt);
   if(grounded){
-    const target=throttle*(throttle>0?15:7)*(fuel>0?1:.25);
-    speed=T.MathUtils.damp(speed,target,throttle?1.4:1.1,dt);
-    speed-=dt*9.8*grade/(1+grade*grade);
-    car.rotation.y+=steering*Math.tanh(speed/4)*2*dt;
+    // Opposite pedal input brakes to rest before engaging reverse.
+    const braking=throttle*speed<0;
+    const limit=(throttle<0?7.5:16.8)*(fuel>0?1:.25);
+    const motor=braking?0:throttle*15*Math.max(0,1-Math.abs(speed)/limit);
+    const resistance=(braking?17:.48)+.003*speed*speed;
+    const incline=gravity*grade/(1+grade*grade);
+    const driven=speed+(motor-incline)*dt;
+    speed=Math.sign(driven)*Math.max(0,Math.abs(driven)-resistance*dt);
+    // Bicycle steering model, limited by the tyres' lateral acceleration.
+    const gripLimit=10/Math.max(.1,Math.abs(speed));
+    const yawRate=T.MathUtils.clamp(speed*Math.tan(steerAngle)/wheelbase,-gripLimit,gripLimit);
+    car.rotation.y+=yawRate*dt/2;
+    car.translateZ(-speed*dt);
+    car.rotation.y+=yawRate*dt/2;
+  } else {
+    car.translateZ(-speed*dt);
   }
-  car.translateZ(-speed*dt);
   car.position.x=T.MathUtils.clamp(car.position.x,-72,72);
   car.position.z=T.MathUtils.clamp(car.position.z,-72,72);
   for(const b of buildings){
@@ -750,8 +765,12 @@ function driveGround(dt,steering,startX,startZ,throttle=0){
   // Ramps rise by less than one metre per metre travelled. A taller
   // step is the side of an overhead deck, which the car can pass under.
   const ground=deck<=previousY+.055+travel ? deck : roadHeight;
-  verticalSpeed-=19*dt;
-  car.position.y=Math.max(ground,previousY+verticalSpeed*dt);
+  // While supported, verticalSpeed is the previous step's average slope
+  // velocity. Compare successive deck displacements with g * dt² to
+  // detect loss of contact at a crest. In flight integrate the parabola.
+  const freeY=previousY+verticalSpeed*dt-(grounded?1:.5)*gravity*dt*dt;
+  verticalSpeed-=gravity*dt;
+  car.position.y=Math.max(ground,freeY);
   const forwardX=-Math.sin(car.rotation.y), forwardZ=-Math.cos(car.rotation.y);
   const nearHeight=(dx,dz)=>{
     const y=trackHeight(car.position.x+dx,car.position.z+dz);
@@ -761,7 +780,15 @@ function driveGround(dt,steering,startX,startZ,throttle=0){
   if(car.position.y===ground && dt>0){
     // A join between road and ramp may contain a small step. Only the
     // grade traversed by the tyres can supply launch velocity.
-    verticalSpeed=T.MathUtils.clamp((ground-previousY)/dt,-travel/dt,travel/dt);
+    if(grounded){
+      verticalSpeed=T.MathUtils.clamp((ground-previousY)/dt,-travel/dt,travel/dt);
+    } else {
+      // Remove the component into the deck on touchdown, retaining momentum
+      // along its tangent. A flat landing keeps the horizontal speed.
+      const landingGrade=slope/2;
+      speed=(speed+verticalSpeed*landingGrade)/(1+landingGrade*landingGrade);
+      verticalSpeed=speed*landingGrade;
+    }
   }
   grounded=car.position.y===ground;
   grade=grounded?slope/2:0;
@@ -792,23 +819,33 @@ function updateDriveCamera(dt){
   camera.position.copy(offset.lerp(sideEye,sideView));
   camera.lookAt(target.lerp(sideTarget,sideView));
 }
+let timeBank=0;
 renderer.setAnimationLoop(()=>{
-  const dt=Math.min(.05,clock.getDelta());
+  // Bound catch-up after a suspended tab while keeping ordinary frame-rate
+  // changes independent of the tyre and contact integration step.
+  timeBank+=Math.min(.2,clock.getDelta());
+  const steps=Math.floor(timeBank/physicsStep);
+  if(!steps) return;
+  const dt=steps*physicsStep;
+  timeBank-=dt;
   advanceTraffic(dt);
   const throttle=active('ArrowUp')-active('ArrowDown');
   const steering=active('ArrowLeft')-active('ArrowRight');
-  if(dt>0) pendingTaps.clear();
-  for(const {axle,front} of coupeWheels){
-    if(front) axle.rotation.y=T.MathUtils.damp(axle.rotation.y,steering*.48,12,dt);
-  }
+  pendingTaps.clear();
   const startX=car.position.x,startZ=car.position.z,previousY=car.position.y;
-  loopCooldown=Math.max(0,loopCooldown-dt);
-  let travel;
-  if(loopAngle!==null){
-    travel=driveLoop(dt,throttle);
-  } else {
-    travel=driveGround(dt,steering,startX,startZ,throttle);
-    tryLoopEntry(startX,startZ);
+  let travel=0;
+  for(let i=0;i<steps;i++){
+    loopCooldown=Math.max(0,loopCooldown-physicsStep);
+    if(loopAngle!==null){
+      travel+=driveLoop(physicsStep,throttle);
+    } else {
+      const x=car.position.x,z=car.position.z;
+      travel+=driveGround(physicsStep,steering,x,z,throttle);
+      tryLoopEntry(x,z);
+    }
+  }
+  for(const {axle,front} of coupeWheels){
+    if(front) axle.rotation.y=steerAngle;
   }
   const roadSpeed=dt>0 ? travel/dt : 0;
   for(const {wheel} of coupeWheels) wheel.rotation.x-=Math.sign(speed)*travel/.46;

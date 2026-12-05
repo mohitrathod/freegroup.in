@@ -38,3 +38,9 @@ Outer stunt courses and mobile controls
   outer districts. Give each a clear approach from the connecting roads.
 * Raise the touch driving controls slightly above their current bottom
   position, respecting device safe areas. Test portrait and landscape input.
+
+Driving physics
+* Integrate car motion at a fixed 120 Hz. Use the same gravity on slopes,
+  during jumps and on the loop. Preserve tangential momentum on landing.
+* Model wheelbase, steering response, cornering grip, coasting resistance
+  and braking before reverse. Keep keyboard and touch inputs equivalent.
