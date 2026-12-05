@@ -516,8 +516,8 @@ for(const ramp of ramps){
   }
 }
 // Sample the same deck triangles for the artwork and the tyres.
-const stuntTriangles=[];
-function buildStuntLane(stations){
+const stuntLanes=[];
+function buildStuntLane(stations,railColor=0xffad24){
   const edges=stations.map(({x,z,y,heading,bank=0})=>{
     return [-1,1].map(side=>[
       x+side*3.6*Math.cos(heading), y+side*bank, z+side*3.6*Math.sin(heading)
@@ -528,11 +528,18 @@ function buildStuntLane(stations){
     panels(edges.map(pair=>{
       const [x,y,z]=pair[side];
       return [[x,y-.22,z],[x,y+.19,z]];
-    }),0xffad24,scene);
+    }),railColor,scene);
   }
+  const bounds=new T.Box3();
+  const point=new T.Vector3();
+  for(const pair of edges){
+    for(const vertex of pair) bounds.expandByPoint(point.fromArray(vertex));
+  }
+  const triangles=[];
+  stuntLanes.push({bounds,triangles});
   for(let i=1;i<edges.length;i++){
     const [a,b]=edges[i-1], [c,d]=edges[i];
-    stuntTriangles.push([a,b,c],[b,d,c]);
+    triangles.push([a,b,c],[b,d,c]);
     const station=stations[i];
     if(i%5===0 && station.y>1){
       box(.6,station.y,.65,0x345c73,station.x,station.y/2,station.z);
@@ -569,12 +576,52 @@ for(let i=0;i<=40;i++){
 }
 buildStuntLane(rhythm);
 buildStuntLane(tabletop);
+// Northern drag strip. The quadratic takeoff ends with an upward tangent;
+// the far deck starts lower so a fast car can land on its descending face.
+const takeoff=[],catchRamp=[];
+for(let i=0;i<=20;i++){
+  const t=i/20;
+  takeoff.push({x:-26+22*t,z:-55,y:.06+3.8*t*t,heading:Math.PI/2});
+  catchRamp.push({x:2+19*t,z:-55,y:.06+3.1*(1-t)**2,heading:Math.PI/2});
+}
+buildStuntLane(takeoff,0x37ceeb);
+buildStuntLane(catchRamp,0x37ceeb);
+
+// Southern hairpin. A raised 180-degree bend joins parallel approach and
+// return lanes, with the outer rail rising progressively around the turn.
+const hairpin=[];
+for(let i=0;i<=20;i++){
+  const t=i/20;
+  hairpin.push({x:24-24*t,z:49,y:.06+2*Math.sin(Math.PI*t/2)**2,heading:-Math.PI/2});
+}
+for(let i=1;i<=40;i++){
+  const angle=Math.PI*i/40;
+  hairpin.push({x:-5*Math.sin(angle),z:54-5*Math.cos(angle),y:2.06,
+    heading:-Math.PI/2-angle,bank:1.2*Math.sin(angle)});
+}
+for(let i=1;i<=20;i++){
+  hairpin.push({x:1.2*i,z:59,y:.06+2*Math.cos(Math.PI*i/40)**2,heading:Math.PI/2});
+}
+buildStuntLane(hairpin,0xab87ff);
+
+// Eastern S-curves. Derive each cross-section from the centreline tangent.
+const slalom=[];
+for(let i=0;i<=60;i++){
+  const t=i/60, angle=2*Math.PI*t;
+  const wave=Math.sin(angle), dx=21*Math.PI*wave*wave*Math.cos(angle);
+  slalom.push({x:55+3.5*wave**3,z:13+46*t,y:.06+1.5*wave*wave,
+    heading:-Math.atan2(dx,46),bank:.55*wave**3});
+}
+buildStuntLane(slalom,0x7bdd51);
 function stuntHeight(x,z){
-  for(const [a,b,c] of stuntTriangles){
-    const bx=b[0]-a[0], bz=b[2]-a[2], cx=c[0]-a[0], cz=c[2]-a[2];
-    const dx=x-a[0], dz=z-a[2], det=bx*cz-bz*cx;
-    const u=(dx*cz-dz*cx)/det, v=(bx*dz-bz*dx)/det;
-    if(u>=0 && v>=0 && u+v<=1) return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]);
+  for(const {bounds,triangles} of stuntLanes){
+    if(x<bounds.min.x || x>bounds.max.x || z<bounds.min.z || z>bounds.max.z) continue;
+    for(const [a,b,c] of triangles){
+      const bx=b[0]-a[0], bz=b[2]-a[2], cx=c[0]-a[0], cz=c[2]-a[2];
+      const dx=x-a[0], dz=z-a[2], det=bx*cz-bz*cx;
+      const u=(dx*cz-dz*cx)/det, v=(bx*dz-bz*dx)/det;
+      if(u>=0 && v>=0 && u+v<=1) return a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]);
+    }
   }
   return .06;
 }

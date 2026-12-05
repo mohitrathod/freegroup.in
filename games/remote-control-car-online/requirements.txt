@@ -32,3 +32,9 @@ Loop visibility and driving area
 * Separate the approach and runout lanes. Match the car's position and heading
   to the same curved deck that players see in either direction.
 * Connect the city grid to a larger outer driving circuit on all four sides.
+
+Outer stunt courses and mobile controls
+* Add a gap jump, elevated banked hairpin and alternating S-curves in the
+  outer districts. Give each a clear approach from the connecting roads.
+* Raise the touch driving controls slightly above their current bottom
+  position, respecting device safe areas. Test portrait and landscape input.
