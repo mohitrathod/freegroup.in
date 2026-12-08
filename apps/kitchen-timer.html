@@ -49,6 +49,18 @@
       }
       .app-divider { margin: 3rem 0; border: 0; border-top: 1px solid rgba(55, 48, 42, .18); }
       .app-back { display: inline-block; margin-top: 3rem; }
+      #countdown { margin: 1.5rem 0; padding: clamp(1rem, 4vw, 2rem); border-radius: 1rem; background: #163c34; color: white; }
+      #countdown h2 { color: inherit; margin: 0; }
+      #clock { display: block; font: 600 clamp(3rem, 12vw, 6rem)/1.3 system-ui; font-variant-numeric: tabular-nums; }
+      .timer-row { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+      .timer-row label { display: grid; gap: .25rem; }
+      .timer-row input, .timer-row button { font: inherit; padding: .65rem .9rem; border: 0; border-radius: .5rem; }
+      .timer-row input { width: 6rem; }
+      .timer-row button { cursor: pointer; background: #f5f4ef; color: #163c34; font-weight: bold; }
+      #timer-status { color: white; margin: .75rem 0 0; }
+      .timer-info { margin-top: .75rem; }
+      .timer-info summary { width: fit-content; padding: .65rem .85rem; min-height: 44px; box-sizing: border-box; border: 1px solid currentColor; border-radius: .5rem; cursor: pointer; }
+      .timer-info p { margin: .5rem 0 0; color: inherit; }
     </style>
   </head>
   <body>
@@ -63,6 +75,27 @@
       <p class="eyebrow">FreeGroup app</p>
       <h1>Kitchen Timer</h1>
       <p class="app-meta">A simple, offline countdown timer for the kitchen.</p>
+      <section id="countdown" aria-labelledby="timer-heading">
+        <h2 id="timer-heading">Countdown Timer</h2>
+        <output id="clock" role="timer" aria-live="off">05:00</output>
+        <form id="timer-form">
+          <div class="timer-row">
+            <label>Minutes <input id="minutes" type="number" min="0" max="999" value="5" required></label>
+            <label>Seconds <input id="seconds" type="number" min="0" max="59" value="0" required></label>
+          </div>
+          <div class="timer-row">
+            <button id="toggle">Start</button>
+            <button id="reset" type="button">Reset</button>
+          </div>
+        </form>
+        <p id="timer-status" role="status">Ready</p>
+        <details class="timer-info">
+          <summary>Mobile timer info</summary>
+          <p>Keep this tab visible so the timer can keep your screen awake. Battery saver may still turn the screen off. If you lock your phone or switch apps, the alarm may sound late.</p>
+          <p>Closing or reloading this tab clears the countdown. Your phone may skip the confirmation prompt.</p>
+        </details>
+      </section>
+      <script src="kitchen-timer.js" defer></script>
       <p class="app-meta">Google Play link coming soon.</p>
 
       <p>
