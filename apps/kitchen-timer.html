@@ -116,12 +116,13 @@
             <button id="reset" type="button" hidden>Reset</button>
             <details class="exact-time" id="exact">
               <summary>Set exact time</summary>
-              <label>Minutes <input id="minutes" type="number" min="0" max="999" value="14" required></label>
+              <label>Minutes <input id="minutes" type="number" min="1" max="60" value="14" required></label>
               <label>Seconds <input id="seconds" type="number" min="0" max="59" value="0" required></label>
             </details>
           </div>
         </form>
       </section>
+      <script src="kitchen-timer-sound.js" defer></script>
       <script src="kitchen-timer.js" defer></script>
       <details class="app-details">
         <summary>Android app details and screenshots</summary>
