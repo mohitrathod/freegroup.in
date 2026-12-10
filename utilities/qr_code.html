@@ -5,16 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f4ef">
   <title>Free QR Code Generator | FreeGroup</title>
-  <meta name="description" content="Create a free QR code from short text or a link. Start with a template, then copy the QR image or download it as a PNG.">
+  <meta name="description" content="Create a free QR code from short text or a link. Start with a template, then copy the QR image or download it as a PNG or SVG.">
   <link rel="canonical" href="https://freegroup.in/utilities/qr_code.html">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="FreeGroup">
   <meta property="og:title" content="Free QR Code Generator | FreeGroup">
-  <meta property="og:description" content="Create a free QR code from short text or a link. Start with a template, then copy the QR image or download it as a PNG.">
+  <meta property="og:description" content="Create a free QR code from short text or a link. Start with a template, then copy the QR image or download it as a PNG or SVG.">
   <meta property="og:url" content="https://freegroup.in/utilities/qr_code.html">
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Free QR Code Generator | FreeGroup">
-  <meta name="twitter:description" content="Create a free QR code from short text or a link. Start with a template, then copy the QR image or download it as a PNG.">
+  <meta name="twitter:description" content="Create a free QR code from short text or a link. Start with a template, then copy the QR image or download it as a PNG or SVG.">
   <link rel="icon" href="../favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../styles.css">
   <style>
@@ -50,7 +50,7 @@
   <main>
     <a class="header-link" href="../#utilities">← FreeGroup Utilities</a>
     <h1>Free QR Code Generator</h1>
-    <p class="intro">Turn short text or a link into a QR code. Your text stays in this browser.</p>
+    <p class="intro">Turn short text or a link into a QR code. Your text stays in this browser. Free for personal and commercial use.</p>
 
     <div class="qr-workspace">
       <form class="qr-panel" id="qr-form">
@@ -76,6 +76,7 @@
         </div>
         <div class="qr-actions">
           <button class="qr-action" id="qr-download" type="button" disabled>Download PNG</button>
+          <button class="qr-action" id="qr-download-svg" type="button" disabled>Download SVG</button>
           <button class="qr-action" id="qr-copy" type="button" disabled>Copy image</button>
         </div>
         <p class="qr-status" id="qr-status" role="status"></p>
@@ -89,11 +90,13 @@
     const preview = document.querySelector('#qr-image');
     const placeholder = document.querySelector('#qr-placeholder');
     const download = document.querySelector('#qr-download');
+    const svgDownload = document.querySelector('#qr-download-svg');
     const copy = document.querySelector('#qr-copy');
     const status = document.querySelector('#qr-status');
     const canvas = document.createElement('canvas');
     const notepad = new URL('../apps/notepad/', location.href);
     let image = '';
+    let svg = '';
 
     function isNotepadLink(value) {
       try {
@@ -109,10 +112,11 @@
     function clearPreview() {
       input.setCustomValidity('');
       image = '';
+      svg = '';
       preview.hidden = true;
       preview.removeAttribute('src');
       placeholder.hidden = false;
-      download.disabled = copy.disabled = true;
+      download.disabled = svgDownload.disabled = copy.disabled = true;
       status.textContent = '';
     }
 
@@ -154,16 +158,22 @@
         context.fillStyle = '#fff';
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.fillStyle = '#000';
+        const modules = [];
         for (let y = 0; y < qr.size; y++) {
           for (let x = 0; x < qr.size; x++) {
-            if (qr.getModule(x, y)) context.fillRect((x + border) * scale, (y + border) * scale, scale, scale);
+            if (qr.getModule(x, y)) {
+              context.fillRect((x + border) * scale, (y + border) * scale, scale, scale);
+              modules.push(`M${x + border},${y + border}h1v1h-1z`);
+            }
           }
         }
+        const size = qr.size + 2 * border;
+        svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="white"/><path d="${modules.join('')}" fill="black"/></svg>`;
         image = canvas.toDataURL('image/png');
         preview.src = image;
         preview.hidden = false;
         placeholder.hidden = true;
-        download.disabled = copy.disabled = false;
+        download.disabled = svgDownload.disabled = copy.disabled = false;
         status.textContent = note ? 'QR code ready. Scan it to open the shared note.' : 'QR code ready.';
         if (note && new URL(value).hash.startsWith('#s1.')) status.textContent += ' Share the PIN separately.';
       } catch {
@@ -181,6 +191,17 @@
       document.body.append(link);
       link.click();
       link.remove();
+    });
+
+    svgDownload.addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'freegroup-qr-code.svg';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
     copy.addEventListener('click', async () => {
