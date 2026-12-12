@@ -138,35 +138,6 @@
         filter: var(--color);
       }
 
-      .fish-body.toon {
-        position: relative;
-        display: grid;
-        width: 1.1em;
-        height: 1.25em;
-        place-items: start center;
-        padding-top: .04em;
-        border: .055em solid #ffffffc9;
-        border-radius: 48% 48% 36% 36%;
-        background: linear-gradient(#d8fcff 62%, var(--suit) 62%);
-        box-shadow: inset 0 0 0 .035em #184d6d40, 0 .08em .2em #14587330;
-      }
-
-      .toon span {
-        font-size: .68em;
-      }
-
-      .toon::after {
-        position: absolute;
-        bottom: -.09em;
-        left: .12em;
-        width: .32em;
-        height: .18em;
-        border-radius: 50% 50% 35% 35%;
-        background: #234b68;
-        box-shadow: .47em 0 #234b68;
-        content: "";
-      }
-
       .home-link {
         position: absolute;
         z-index: 2;
@@ -218,14 +189,14 @@
           opacity: 1;
         }
         100% {
-          transform: translate(calc(-50% + var(--distance)), -50%);
+          transform: translate(calc(-50% + var(--swim-x)), calc(-50% + var(--swim-y)));
           opacity: 0;
         }
       }
 
       @keyframes bob {
         to {
-          transform: translateY(-9px) scaleX(var(--facing)) rotate(calc(-1 * var(--tilt)));
+          transform: translateY(-9px) scaleX(var(--facing)) rotate(calc(var(--tilt) - 5deg));
         }
       }
 
@@ -255,31 +226,6 @@
         to {
           transform: translateY(-110vh);
           opacity: 0;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .sunlight, .kelp, .fish-body {
-          animation: none;
-        }
-
-        .ripple {
-          display: none;
-        }
-
-        .bubble {
-          bottom: var(--size);
-        }
-
-        .bubble {
-          animation: none;
-          opacity: .35;
-        }
-
-        .fish {
-          animation: none;
-          opacity: 1;
-          transform: translate(-50%, -50%);
         }
       }
     </style>
@@ -318,14 +264,10 @@
         { icon: "🦈", pitch: 240, pace: 8 },
         { icon: "🦑", pitch: 350, pace: 14 },
         { icon: "🐙", pitch: 280, pace: 17 },
-        { icon: "🐱", pitch: 610, pace: 13, suit: "#f08e43" },
-        { icon: "🤖", pitch: 480, pace: 15, suit: "#8375ce" },
-        { icon: "🐸", pitch: 560, pace: 12, suit: "#36a788" },
         { icon: "🐠", pitch: 660, pace: 11, color: "hue-rotate(115deg)" },
         { icon: "🐟", pitch: 460, pace: 12, color: "hue-rotate(95deg)" },
         { icon: "🐠", pitch: 740, pace: 13, color: "hue-rotate(285deg)" }
       ];
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       let fishQueue = [];
       let lastSound = -Infinity;
       const maxFish = 24;
@@ -375,19 +317,14 @@
 
         const fish = document.createElement("span");
         const body = document.createElement("span");
-        const direction = Math.random() < 0.5 ? -1 : 1;
+        const heading = Math.floor(Math.random() * 8) * 45;
+        const radians = heading * Math.PI / 180;
+        const horizontal = Math.cos(radians);
+        const facing = horizontal < -0.001 ? 1 : -1;
         const bounds = tank.getBoundingClientRect();
         fish.className = "fish";
         body.className = "fish-body";
-        if (type.suit) {
-          const face = document.createElement("span");
-          face.textContent = type.icon;
-          body.classList.add("toon");
-          body.style.setProperty("--suit", type.suit);
-          body.append(face);
-        } else {
-          body.textContent = type.icon;
-        }
+        body.textContent = type.icon;
         if (type.color) {
           body.classList.add("styled");
           body.style.setProperty("--color", type.color);
@@ -396,17 +333,18 @@
         fish.setAttribute("aria-hidden", "true");
         fish.style.left = `${Math.max(36, Math.min(x, bounds.width - 36))}px`;
         fish.style.top = `${Math.max(44, Math.min(y, bounds.height - 50))}px`;
-        fish.style.setProperty("--facing", String(-direction));
-        fish.style.setProperty("--distance", `${direction * (bounds.width + 40)}px`);
+        const distance = Math.hypot(bounds.width, bounds.height) + 40;
+        fish.style.setProperty("--facing", String(facing));
+        fish.style.setProperty("--swim-x", `${Math.round(horizontal * distance)}px`);
+        fish.style.setProperty("--swim-y", `${Math.round(Math.sin(radians) * distance)}px`);
         fish.style.setProperty("--duration", `${type.pace + Math.random() * 3}s`);
         fish.style.setProperty("--bob-time", `${1.1 + Math.random() * .9}s`);
-        fish.style.setProperty("--tilt", `${direction * 4}deg`);
+        fish.style.setProperty("--tilt", `${facing === 1 ? heading - 180 : heading}deg`);
         fish.addEventListener("animationend", () => fish.remove(), { once: true });
         tank.append(fish);
 
         if (!interactive) return;
         playTapSound(type.pitch);
-        if (reducedMotion.matches) return;
         const ripple = document.createElement("span");
         ripple.className = "ripple";
         ripple.setAttribute("aria-hidden", "true");
