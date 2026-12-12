@@ -189,14 +189,14 @@
           opacity: 1;
         }
         100% {
-          transform: translate(calc(-50% + var(--swim-x)), calc(-50% + var(--swim-y)));
+          transform: translate(calc(-50% + var(--distance)), -50%);
           opacity: 0;
         }
       }
 
       @keyframes bob {
         to {
-          transform: translateY(-9px) scaleX(var(--facing)) rotate(calc(var(--tilt) - 5deg));
+          transform: translateY(-9px) scaleX(var(--facing)) rotate(calc(-1 * var(--tilt)));
         }
       }
 
@@ -211,8 +211,8 @@
       }
 
       @keyframes ripple {
-        from { transform: scale(.6); opacity: .75; }
-        to { transform: scale(3); opacity: 0; }
+        from { opacity: .75; }
+        to { opacity: 0; }
       }
 
       @keyframes rise {
@@ -317,10 +317,7 @@
 
         const fish = document.createElement("span");
         const body = document.createElement("span");
-        const heading = Math.floor(Math.random() * 8) * 45;
-        const radians = heading * Math.PI / 180;
-        const horizontal = Math.cos(radians);
-        const facing = horizontal < -0.001 ? 1 : -1;
+        const direction = Math.random() < 0.5 ? -1 : 1;
         const bounds = tank.getBoundingClientRect();
         fish.className = "fish";
         body.className = "fish-body";
@@ -333,13 +330,11 @@
         fish.setAttribute("aria-hidden", "true");
         fish.style.left = `${Math.max(36, Math.min(x, bounds.width - 36))}px`;
         fish.style.top = `${Math.max(44, Math.min(y, bounds.height - 50))}px`;
-        const distance = Math.hypot(bounds.width, bounds.height) + 40;
-        fish.style.setProperty("--facing", String(facing));
-        fish.style.setProperty("--swim-x", `${Math.round(horizontal * distance)}px`);
-        fish.style.setProperty("--swim-y", `${Math.round(Math.sin(radians) * distance)}px`);
+        fish.style.setProperty("--facing", String(-direction));
+        fish.style.setProperty("--distance", `${direction * (bounds.width + 40)}px`);
         fish.style.setProperty("--duration", `${type.pace + Math.random() * 3}s`);
         fish.style.setProperty("--bob-time", `${1.1 + Math.random() * .9}s`);
-        fish.style.setProperty("--tilt", `${facing === 1 ? heading - 180 : heading}deg`);
+        fish.style.setProperty("--tilt", `${direction * 4}deg`);
         fish.addEventListener("animationend", () => fish.remove(), { once: true });
         tank.append(fish);
 
